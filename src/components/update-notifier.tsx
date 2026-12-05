@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Text } from 'react-native-paper';
+import { Button, Text } from './rounded-paper';
 import { AppDialog } from './app-dialog';
 import { ScreenToast } from './screen-toast';
 import { useAppData } from '../data/DataProvider';

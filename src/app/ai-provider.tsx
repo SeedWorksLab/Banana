@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, Switch, Text, TextInput } from 'react-native-paper';
+import { Button, Card, Switch, Text, TextInput } from '../components/rounded-paper';
 
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';
 import { ScreenFade } from '../components/screen-fade';

@@ -59,7 +59,7 @@ describe('AI agent', () => {
     ] }));
     const result = await runPlanEdit(provider, context, 'Monday lunch at the pizza place, please.');
     expect(result.value.actions[0]).toEqual({
-      type: 'set_meal', day: 'mon', mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, enabled: true,
+      type: 'set_meal', day: 'mon', mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, effort: null, enabled: true,
     });
     expect(result.value.actions).toHaveLength(2);
   });
@@ -75,7 +75,7 @@ describe('AI agent', () => {
       expect(result.value.message).toBe('ok');
       expect(result.meta).toMatchObject({
         promptId: 'plan-edit',
-        promptVersion: '2',
+        promptVersion: '3',
         model: 'test-model',
         inputTokens: 120,
         outputTokens: 45,

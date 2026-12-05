@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Button, Card, Checkbox, Chip, Divider, FAB, Switch, Text, TextInput } from 'react-native-paper';
+import { Button, Card, Checkbox, Chip, Divider, FAB, Switch, Text, TextInput } from '../../components/rounded-paper';
 
 import { ScreenFade } from '../../components/screen-fade';
 import { KeyboardAwareScrollView } from '../../components/keyboard-aware-scroll-view';
@@ -225,7 +225,7 @@ export default function ShoppingScreen() {
                     <Card.Content>
                       <View style={[styles.summaryRow, { gap: theme.spacing[1] }]}>
                         <Text variant="titleSmall">Only if on sale</Text>
-                        <Chip compact icon="sale">Wish</Chip>
+                        <Chip compact icon="sale">Unplanned</Chip>
                       </View>
                       <Divider style={styles.divider} />
                       {homeGroup.saleOnly.map((item) => renderItem(item))}

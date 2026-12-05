@@ -22,3 +22,16 @@ it('rejects untrusted links, malformed versions, drafts and prereleases', () => 
     { assets: [{ name: 'banana.apk', browser_download_url: 'https://untrusted.example.test/banana.apk' }] },
   ]) expect(availableUpdate({ ...release, ...patch }, '0.2.0', null)).toBeNull();
 });
+
+it('chooses a compatible split and safely falls back to universal', () => {
+  const asset = (name: string) => ({ name,
+    browser_download_url: `https://github.com/SeedWorksLab/Banana/releases/download/v0.3.0/${name}` });
+  const payload = { ...release, assets: [
+    asset('banana-0.3.0-x86.apk'), asset('banana-0.3.0-debug.apk'),
+    ...release.assets, asset('banana-0.3.0-arm64-v8a.apk'),
+  ] };
+  expect(availableUpdate(payload, '0.2.0', null, ['arm64-v8a'])?.apkUrl).toContain('-arm64-v8a.apk');
+  expect(availableUpdate(payload, '0.2.0', null)?.apkUrl).toBe(release.assets[0].browser_download_url);
+  expect(availableUpdate({ ...payload, assets: payload.assets.slice(0, 2) }, '0.2.0', null, ['arm64-v8a']))
+    .toBeNull();
+});

@@ -41,6 +41,9 @@ Optional SeedWorks sync sends opted-in application data to the shared SeedWorks
 Supabase project, in the `banana` schema. Shared-life households require an
 accepted invitation and use a separate shared dataset; leaving restores your
 personal data. SeedWorks also provides your username and aggregate usage reporting.
+See [smaller Android downloads](docs/package-size.md) for architecture-specific
+APKs, universal update fallback and required device acceptance checks.
+
 User-enabled update checks read official GitHub releases, and Update now downloads
 an APK through Android's notification-visible download manager. Android requires
 installation consent. Opening What's New reads official published release notes.

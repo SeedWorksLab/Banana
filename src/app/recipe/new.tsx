@@ -1,15 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Chip, Switch, Text, TextInput } from 'react-native-paper';
+import { Button, Chip, Switch, Text, TextInput } from '../../components/rounded-paper';
 
 import { KeyboardAwareScrollView } from '../../components/keyboard-aware-scroll-view';
 import { NumberField } from '../../components/number-field';
 import { ScrollableTextInput } from '../../components/scrollable-text-input';
 import { OptionField } from '../../components/option-field';
+import { EffortField } from '../../components/effort-field';
 import { ScreenFade } from '../../components/screen-fade';
 import { useAppData } from '../../data/DataProvider';
-import { EATING_OUT_TAG, MEAL_TYPES, UNITS, type MealType, type Unit } from '../../models';
+import { EATING_OUT_TAG, MEAL_TYPES, UNITS, type CookEffort, type MealType, type Unit } from '../../models';
 import { recipeMealTypes, isEatingOut } from '../../services/recipe-service';
 import { useAppTheme } from '../../theme';
 import { MEAL_TYPE_LABELS, UNIT_LABELS } from '../../utils/labels';
@@ -44,6 +45,7 @@ export default function RecipeEditorScreen() {
   const [servings, setServings] = useState<number | null>(existing?.servings ?? 2);
   const [prepMinutes, setPrepMinutes] = useState<number | null>(existing?.prepMinutes ?? 10);
   const [cookMinutes, setCookMinutes] = useState<number | null>(existing?.cookMinutes ?? 20);
+  const [effort, setEffort] = useState<CookEffort>(existing?.effort ?? 'medium');
   const [description, setDescription] = useState(existing?.description ?? '');
   const [tagsText, setTagsText] = useState(() =>
     recipeId !== null
@@ -93,6 +95,7 @@ export default function RecipeEditorScreen() {
         servings,
         prepMinutes,
         cookMinutes,
+        effort,
         notes: existing?.notes ?? null,
       };
       const id = existing ? existing.id : await addRecipe(input);
@@ -176,6 +179,7 @@ export default function RecipeEditorScreen() {
           placeholder="comma separated"
         />
         <NumberField label="Prep minutes" value={prepMinutes} integer onChange={setPrepMinutes} />
+        <EffortField label="Cooking effort" value={effort} onChange={setEffort} />
         <NumberField label="Cook minutes" value={cookMinutes} integer onChange={setCookMinutes} />
         <NumberField label="Servings" value={servings} integer onChange={setServings} />
 

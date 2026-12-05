@@ -1,22 +1,43 @@
 import React from 'react';
 import { useRouter } from 'expo-router';
-import { Card, Divider, List } from 'react-native-paper';
+import { Card, Divider, List } from '../../components/rounded-paper';
 
 import { ScreenFade } from '../../components/screen-fade';
 import { KeyboardAwareScrollView } from '../../components/keyboard-aware-scroll-view';
 import { useI18n } from '../../i18n';
 import { UpdateSettings } from '../../components/update-settings';
 import { useAppTheme } from '../../theme';
+import { useAppData } from '../../data/DataProvider';
+import { AccountBubble } from '../../components/account-bubble';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useI18n();
+  const { settings, syncState, seedWorksEmail } = useAppData();
 
   return (
     <ScreenFade>
       <KeyboardAwareScrollView contentContainerStyle={{ padding: theme.spacing[4], gap: theme.spacing[3] }}>
+        {syncState.enabled ? (
+          <AccountBubble
+            username={settings.username}
+            email={seedWorksEmail}
+            onPress={() => router.push('/seedworks')}
+          />
+        ) : null}
         <Card testID="settings-appearance-group">
+          <List.Item
+            title="Week planning engine"
+            description="Meals to plan each day and default cooking effort"
+            left={(props) => <List.Icon {...props} icon="calendar-week-outline" />}
+            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            onPress={() => router.push('/planning-engine' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="Week planning engine"
+            testID="settings-planning-engine"
+          />
+          <Divider />
           <List.Item
             title={t('settings.preferencesDefaults')}
             description={t('settings.preferencesDefaultsHint')}

@@ -11,6 +11,7 @@ export function isEatingOut(recipe: { tags: readonly string[] }): boolean {
 }
 
 export interface RecipeSummary {
+  effort?: import('../models').CookEffort | null;
   id: number;
   name: string;
   description: string | null;

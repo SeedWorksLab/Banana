@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Card, Text } from 'react-native-paper';
+import { Card, Text } from './rounded-paper';
 import { useAppTheme } from '../theme';
 import { AnimatedNumber } from './animated-number';
 

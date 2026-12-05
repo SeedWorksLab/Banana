@@ -39,6 +39,20 @@ describe('extractJsonObject', () => {
 });
 
 describe('parsePlanEditResponse', () => {
+  it('parses explicit meal/day effort and leaves missing or invalid values unknown', () => {
+    const result = parsePlanEditResponse(JSON.stringify({ actions: [
+      { type: 'set_meal', day: 'mon', mealType: 'dinner', mode: 'cook', effort: 'low' },
+      { type: 'set_day', day: 'tue', effort: 'high' },
+      { type: 'set_day', day: 'wed', effort: null },
+      { type: 'set_day', day: 'thu', effort: 'impossible' },
+    ] }));
+    expect(result.actions).toEqual([
+      expect.objectContaining({ type: 'set_meal', effort: 'low' }),
+      expect.objectContaining({ type: 'set_day', effort: 'high' }),
+      expect.objectContaining({ type: 'set_day', effort: null }),
+      expect.objectContaining({ type: 'set_day', effort: null }),
+    ]);
+  });
   it('normalizes a valid plan edit and ignores unknown actions', () => {
     const result = parsePlanEditResponse(
       JSON.stringify({
@@ -101,6 +115,15 @@ describe('parsePlanEditResponse', () => {
 });
 
 describe('parseRecipeExtractionResponse', () => {
+  it('keeps recipe effort independent of minutes, including explicit null', () => {
+    const result = parseRecipeExtractionResponse(JSON.stringify({ recipes: [
+      { name: 'Frozen oven meal', cookMinutes: 90, effort: 'low' },
+      { name: 'Curry', cookMinutes: 20, effort: 'high' },
+      { name: 'Unclassified meal', effort: null },
+    ] }));
+    expect(result.recipes.map((recipe) => recipe.effort)).toEqual(['low', 'high', null]);
+    expect(result.recipes[0].cookMinutes).toBe(90);
+  });
   it('accepts either a recipes array or a single recipe', () => {
     const batch = parseRecipeExtractionResponse(
       JSON.stringify({

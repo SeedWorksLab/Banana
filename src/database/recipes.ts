@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { RECIPE_SOURCES } from '../models';
-import type { MealType, Recipe, RecipeSource } from '../models';
+import type { CookEffort, MealType, Recipe, RecipeSource } from '../models';
 import { newUuid } from '../utils/uuid';
 import { getDatabase } from './database';
 
@@ -15,6 +15,7 @@ export interface RecipeInput {
   servings: number;
   prepMinutes: number;
   cookMinutes: number;
+  effort?: CookEffort | null;
   notes: string | null;
 }
 
@@ -31,6 +32,7 @@ interface RecipeRow {
   servings: number;
   prep_minutes: number;
   cook_minutes: number;
+  effort: CookEffort | null;
   notes: string | null;
   active: number;
   sort_order: number;
@@ -57,6 +59,7 @@ function rowToRecipe(row: RecipeRow): Recipe {
     servings: row.servings,
     prepMinutes: row.prep_minutes,
     cookMinutes: row.cook_minutes,
+    effort: row.effort,
     notes: row.notes,
     active: row.active === 1,
     sortOrder: row.sort_order,
@@ -67,7 +70,7 @@ function rowToRecipe(row: RecipeRow): Recipe {
 }
 
 const SELECT = `SELECT id, uuid, name, description, category, source, is_builtin, is_favorite,
-                       is_wish, servings, prep_minutes, cook_minutes, notes, active, sort_order,
+                       is_wish, servings, prep_minutes, cook_minutes, effort, notes, active, sort_order,
                        created_at, updated_at, deleted
                   FROM recipes`;
 
@@ -90,8 +93,8 @@ export async function createRecipe(input: RecipeInput, db?: SQLiteDatabase): Pro
   const result = await database.runAsync(
     `INSERT INTO recipes
        (uuid, name, description, category, source, is_builtin, is_favorite, is_wish,
-        servings, prep_minutes, cook_minutes, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         servings, prep_minutes, cook_minutes, effort, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       newUuid(),
       input.name,
@@ -104,6 +107,7 @@ export async function createRecipe(input: RecipeInput, db?: SQLiteDatabase): Pro
       input.servings,
       input.prepMinutes,
       input.cookMinutes,
+      input.effort ?? null,
       input.notes,
     ]
   );
@@ -120,7 +124,7 @@ export async function updateRecipe(
     `UPDATE recipes
         SET name = ?, description = ?, category = ?, source = ?, is_builtin = ?,
             is_favorite = ?, is_wish = ?, servings = ?, prep_minutes = ?, cook_minutes = ?,
-            notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            effort = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
       WHERE id = ?`,
     [
       input.name,
@@ -133,6 +137,7 @@ export async function updateRecipe(
       input.servings,
       input.prepMinutes,
       input.cookMinutes,
+      input.effort ?? null,
       input.notes,
       id,
     ]

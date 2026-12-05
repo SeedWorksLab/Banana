@@ -1,11 +1,14 @@
-import { MAIN_MEAL_TYPES, type IngredientCategory, type MealMode, type MealSetting, type MealType, type SlotKind, type WeekDay } from '../models';
+import { MAIN_MEAL_TYPES, type CookEffort, type IngredientCategory, type MealMode, type MealSetting, type MealType, type SlotKind, type WeekDay } from '../models';
 import { computeRatings, isEatingOut, recipeMealTypes, type RatingEntry } from './recipe-service';
 import { allowsRecipeForMeal } from './meal-settings-service';
 import type { PreferenceRecipe } from './preference-service';
 import type { RecipeUse } from '../models/recipe-use';
 import { recipeRecencyPenalties, recipeRotationRank } from './recipe-rotation-service';
+import { fitsCookEffort } from './effort-service';
+import { EFFORT_LABELS } from '../utils/labels';
 
 export interface PlannerRecipe extends PreferenceRecipe {
+  effort?: CookEffort | null;
   servings: number;
   isFavorite: boolean;
   batchFriendly: boolean;
@@ -19,6 +22,7 @@ export interface PlannerDay {
   day: WeekDay;
   mode: MealMode;
   cookMinutes: number;
+  effort?: CookEffort | null;
   servings?: number;
   homeId?: number | null;
   expiringIngredientIds?: readonly number[];
@@ -95,14 +99,7 @@ export function scoreRecipe(
   day: PlannerDay,
   context: ScoreContext
 ): number {
-  const total = recipe.prepMinutes + recipe.cookMinutes;
-  let score = 0;
-
-  if (total <= day.cookMinutes) {
-    score += 20 + Math.min(day.cookMinutes - total, 60) * 0.2;
-  } else {
-    score -= (total - day.cookMinutes) * 3;
-  }
+  let score = fitsCookEffort(recipe.effort ?? null, day.effort ?? null) ? 20 : -100;
 
   score += (context.ratings.get(recipe.id) ?? 3) * 4;
   const uses = context.recipeUseCounts?.get(recipe.id) ?? (context.usedRecipeIds.has(recipe.id) ? 1 : 0);
@@ -210,13 +207,13 @@ export function planWeek(input: PlanWeekInput): PlanProposal {
     const setting = mealSetting(request.day, request.mealType, input.mealType === 'snack');
     const wish = pinnedByKey.get(`${request.day.day}|${request.mealType}`);
     const scarcity = wish ? -1 : cookCandidates(
-      { ...request.day, mode: setting.mode, cookMinutes: setting.cookMinutes }, request.mealType, input.recipes,
+      { ...request.day, mode: setting.mode, cookMinutes: setting.cookMinutes, effort: setting.effort }, request.mealType, input.recipes,
     ).length;
     return { ...request, setting, scarcity, index };
   }).sort((a, b) => a.scarcity - b.scarcity || a.index - b.index);
   for (const { day, mealType, setting } of scheduled) {
     if (!setting.enabled) continue;
-    const mealDay = { ...day, mode: setting.mode, cookMinutes: setting.cookMinutes };
+    const mealDay = { ...day, mode: setting.mode, cookMinutes: setting.cookMinutes, effort: setting.effort };
     const wish = pinnedByKey.get(`${day.day}|${mealType}`);
     const wishedRecipe = wish?.recipeId != null ? recipeById.get(wish.recipeId) : null;
     if (wish?.kind === 'leftovers') {
@@ -314,14 +311,14 @@ export function planWeek(input: PlanWeekInput): PlanProposal {
 
 function mealSetting(day: PlannerDay, mealType: MealType, explicitSnack = false): MealSetting {
   return day.mealSettings?.find((entry) => entry.mealType === mealType) ?? {
-    mealType, mode: day.mode, cookMinutes: day.cookMinutes, enabled: mealType !== 'snack' || explicitSnack,
+    mealType, mode: day.mode, cookMinutes: day.cookMinutes, effort: day.effort ?? null, enabled: mealType !== 'snack' || explicitSnack,
   };
 }
 
 function cookCandidates(day: PlannerDay, mealType: MealType, recipes: readonly PlannerRecipe[]): PlannerRecipe[] {
   return recipes.filter((recipe) =>
     recipeMealTypes(recipe).includes(mealType) && isEatingOut(recipe) === (day.mode === 'eating_out') &&
-    (day.mode === 'eating_out' || recipe.prepMinutes + recipe.cookMinutes <= day.cookMinutes));
+    (day.mode === 'eating_out' || fitsCookEffort(recipe.effort ?? null, day.effort ?? null)));
 }
 
 function decideCook(
@@ -357,8 +354,7 @@ function decideCook(
       a.recipe.id - b.recipe.id);
 
   const best = ranked[0];
-  const total = best.recipe.prepMinutes + best.recipe.cookMinutes;
-  const repeatWarning = 'Some meals repeat because there are not enough different recipes that fit their meal types and cooking times.';
+  const repeatWarning = 'Some meals repeat because there are not enough different recipes that fit their meal types and cooking effort.';
   if (best.uses > 0 && !warnings.includes(repeatWarning)) warnings.push(repeatWarning);
 
   return {
@@ -369,7 +365,7 @@ function decideCook(
     freeText: null,
     servings: day.servings ?? context.defaultServings,
     reason: day.mode === 'eating_out' ? 'Eating out, as requested'
-      : `${best.uses > 0 ? 'Repeat: limited suitable alternatives. ' : ''}Fits your ${day.cookMinutes} min (about ${total} min)`,
+      : `${best.uses > 0 ? 'Repeat: limited suitable alternatives. ' : ''}Fits your ${EFFORT_LABELS[day.effort ?? 'medium'].toLowerCase()} cooking effort`,
     score: best.score,
   };
 }

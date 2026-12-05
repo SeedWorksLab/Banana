@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Text, TextInput } from 'react-native-paper';
+import { Button, Card, Text, TextInput } from './rounded-paper';
 import { AppDialog } from './app-dialog';
 import { useAppData } from '../data/DataProvider';
 import { useAppTheme } from '../theme';

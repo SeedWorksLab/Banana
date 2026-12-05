@@ -1,0 +1,156 @@
+Remove the three bubbles - Planned meals, price, savings - from overview screen
+  Status: complete and verified.
+  Removed the three overview statistics and their unused calculations. Added a
+  regression test covering both weeks and preserving planning/shopping actions.
+  Verification (2026-11-30):
+  - `npm test -- --runInBand`: PASS, 64 suites / 366 tests, including contrast
+    verification and the new overview regression test.
+  - `npm run typecheck`: PASS.
+  - `npm run lint`: PASS.
+  - `npx expo export --platform web`: PASS.
+  - `git diff --check`: PASS.
+  - `adb devices -l` and `adb shell getprop ro.boot.qemu.avd_name`: connected
+    emulator-5554 is Pixel_6a. No emulator/app data was erased.
+  - `npx expo run:android --port 8083`: FAILED at
+    `:app:configureCMakeDebug[x86_64]` with
+    `WARNING: A restricted method in java.lang.System has been called`.
+    The changed app could not be installed/run for required visual acceptance.
+  Retry verification (2026-11-30):
+  - Shell default Java is 25. Retried with the project's required JDK 21:
+    `JAVA_HOME=/usr/lib/jvm/java-21-openjdk PATH=/usr/lib/jvm/java-21-openjdk/bin:$PATH npx expo run:android --port 8083`.
+    PASS: Android build, in-place installation and launch on Pixel_6a.
+  - Visually inspected current-week and next-week screenshots: all three stat
+    bubbles absent; week selector, planning/shopping actions and day cards present.
+  - Metro reports an existing database -> migrations -> shoppingChecks -> database
+    require-cycle warning, unrelated to the overview changes. No new warning
+    caused by this change was observed.
+  - No emulator/app data was erased. No dependency or version changes.
+  - Verified task 1 is documented in release-notes/0.3.1.md.
+Add the same seed account bubble, same working, as Grape and Coconut have - on settings page, at top, if cloud enabled, username and profile price
+  Clarification: user confirmed "profile price" means profile picture, matching
+  Coconut.
+  Status: implemented; automated checks pass. Final UI/device acceptance pending.
+  Added a cloud-enabled-only top Settings card with username, email, profile
+  picture, avatar fallback, and navigation to the existing SeedWorks page.
+  Picture transport uses the same bounded PNG validation and public profile RPC
+  as Coconut. Picture failures leave account navigation available; account
+  changes clear the previous photo. Tests use mocked transports only.
+  Verification (2026-11-30):
+  - `npm run typecheck`: PASS.
+  - `npm run lint`: PASS.
+  - `npx expo export --platform web`: PASS.
+  - `npm test -- --runInBand`: 65 suites / 376 tests passed; unchanged
+    tests/app/deals.test.tsx exceeded its 5000 ms timeout. New account component,
+    visibility/navigation and transport tests passed. Existing Modal act warnings
+    also appeared in dictation-settings and pantry tests.
+  - Retry with `npm test -- --runInBand --testTimeout=20000`: PASS,
+    66 suites / 377 tests. An existing Modal act warning appeared in update-notifier.
+  - JDK 21 `npx expo run:android --port 8083`: PASS, build/install/bundle on Pixel_6a.
+    The existing database require-cycle warning remains.
+  - User real-device acceptance remains required for authenticated profile
+    retrieval; mocked tests are not evidence of live network success.
+  User subsequently requested implementation of all remaining tasks before batch
+  verification, explicitly overriding the per-task verification gates for this
+  run. Task 2 authenticated UI/device acceptance is still pending. Notes will
+  describe only verified outcomes.
+Change that instead of cook timess, Banana should use cook effort, with Low - frozen food chucked in over, Medium - bit of cooking, something like a burger assembled and High for a curry, with also lots of cleanup
+  Status: implemented; automated checks pass. Final UI/device acceptance pending.
+  Added explicit recipe effort with
+  migration 15, per-meal effort, weekday/weekend effort defaults, recipe editing,
+  planner eligibility/scoring and AI extraction/edit support. Recipe minutes are
+  retained as reference information, not used as planning ceilings. Existing
+  unclassified recipes use Medium, without inferring effort from elapsed minutes.
+Fix that on the next week on overview screen, Monday has very edgy corners
+  Status: implemented; rounded-style regression passes. Final Android visual
+  acceptance pending. Day cards now use an explicitly
+  rounded outlined surface and clipped rounded content instead of the elevated
+  Android surface whose shadow showed square corners on next week's Monday.
+Fix that throughout the app, highlighting a round cornered bar, icon, etc, has a square highlight over it
+  Status: implemented; rounded-control regression passes. Final Android visual
+  acceptance pending. Shared Paper wrappers now apply
+  themed rounded clipping to buttons, icon buttons, chips, segmented bars, list
+  rows and card content across screens. Option anchors and tabs also clip to
+  their rounded boundaries; icon ripples are bounded rather than borderless.
+Fix that whisper download fails on a java exception "Must belong to Banana" - cannot download whisper models liek this
+  Status: implemented; native compilation and executable path-security
+  regression pass. Real-device download acceptance pending. The native file guard now
+  canonicalizes both the app's data root and the requested file, accepting
+  Android's /data/data and /data/user/0 aliases without widening access beyond
+  Banana's private directory. Added an executable Java regression for aliased
+  roots, valid model/cache files, traversal, sibling paths and escaping symlinks.
+  Pinned size/SHA-256 verification and private no-backup installation remain.
+  Real-device download/installation acceptance is pending with the user.
+Settings subpage for week planning engine - Be able to specify, for example, that breakfast shouldnt be planned, a snack should be planned every day, etc.
+  Status: implemented; persistence, UI and deterministic-planner regressions
+  pass. Final Android UI acceptance pending. Added the Week planning engine
+  Settings subpage with independent daily breakfast/lunch/dinner/snack defaults
+  and default weeknight/weekend effort. Defaults are persisted/synced and used
+  consistently by the overview, editor, deterministic planner and AI context.
+  Individual meal overrides take priority; changing defaults does not erase
+  existing meals or rewrite cooked/pinned choices.
+Rename "Wish meals" to "Unplanned" for better clarity. Keep functionality
+  Status: implemented; Unplanned-label regression passes. Final Android UI
+  acceptance pending. Renamed the existing Wish badges
+  to Unplanned in Recipes, recipe detail and Shopping, and updated the ingredient
+  action's accessibility text/message. Internal isWish/action names, exclusion
+  from automatic planning and shopping-list behavior are unchanged. Pinned day
+  wishes remain a separate concept and retain their existing editor labels.
+
+### Batch verification — 2026-12-01
+
+The user explicitly requested implementing all remaining tasks before running
+batch verification. No version bump, release script, commit, tag, push or
+publication was performed. No dependencies were added. Existing migrations 1–14
+were not edited. No credentials were added to the diff. No emulator/app data was
+erased, reset, cleared or uninstalled.
+
+- `npm test -- --runInBand`: PASS, 69 suites / 395 tests. Final run completed in
+  42.773 seconds. Only Node's existing SQLite experimental and punycode
+  deprecation warnings appeared; the earlier intermittent Paper Modal act
+  warnings and temporary clipping warnings were absent in the final run.
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS, zero errors and zero warnings.
+- `npx expo export --platform web`: PASS.
+- `npx expo export --platform android --output-dir /tmp/opencode/banana-031-android-bundle`:
+  PASS, including Hermes compilation.
+- In `android/`:
+  `JAVA_HOME=/usr/lib/jvm/java-21-openjdk PATH=/usr/lib/jvm/java-21-openjdk/bin:$PATH ./gradlew app:assembleDebug -x lint -x test --configure-on-demand --build-cache -PreactNativeArchitectures=x86_64 -PreactNativeDevServerPort=8083`:
+  PASS, BUILD SUCCESSFUL in 58 seconds, including the changed native Kotlin/Java
+  file guard. This is compilation evidence, not emulator runtime acceptance.
+  Existing Gradle/SDK warnings and a missing NODE_ENV warning appeared.
+- `/usr/lib/jvm/java-21-openjdk/bin/javac -d /tmp/opencode/banana-031-path-tests modules/banana-speech/android/src/main/java/com/banana/speech/PrivateFiles.java tests/native/PrivateFilesTest.java`:
+  PASS.
+- `/usr/lib/jvm/java-21-openjdk/bin/java -cp /tmp/opencode/banana-031-path-tests com.banana.speech.PrivateFilesTest`:
+  PASS: private paths, aliased roots, sibling paths, traversal and escaping
+  symlinks. No download or other network call was made.
+- Contrast: tests/theme/contrast.test.ts PASS, zero failures; palette unchanged.
+- Migration/data preservation: tests/database/cooking-effort.test.ts PASS,
+  including migration 15 reapplication, legacy recipes/slots/timings preserved,
+  effort CHECK constraint, recipe CRUD and persisted/synced planning defaults.
+- Planner regressions PASS: low-effort long oven meals can fit while
+  short-duration high-effort recipes cannot; independent meal effort, gap
+  filling, scarcity/variety, no-breakfast/daily-snack defaults and individual
+  day overrides all use known fixed expectations.
+- All AI, deal, account-picture and model-storage tests use fixtures/mocks and
+  make no live network calls.
+
+### Outstanding acceptance — not release-ready
+
+- Final Pixel 6a runtime/visual checks for tasks 2–8 remain pending. Following a
+  server/environment restart, `adb devices -l` reported emulator-5554 as
+  unauthorized. `npx expo run:android --port 8083` selected the existing
+  Grape_Verification_021 AVD instead of Pixel_6a and timed out before building or
+  installing. No runtime success is claimed for this final implementation.
+  The earlier Pixel_6a screenshots verify task 1 only.
+- On the Pixel 6a, inspect current/next week, Monday card corners and pressed
+  states; open the planning engine, change defaults/effort, verify individual
+  meal overrides and the Unplanned labels without changing existing real data.
+- The user must verify authenticated SeedWorks profile-picture retrieval,
+  account navigation, offline/avatar fallback and account changes on a real
+  device. Mocked tests do not establish live API success.
+- The user must verify an explicit Whisper Base/Small model download,
+  SHA-256-verified installation, cancellation/retry and local transcription on
+  a real device. Native path-policy tests do not establish a successful download.
+- `release-notes/0.3.1.md` currently contains only the fully completed,
+  Pixel_6a-verified task 1. Final notes for tasks 2–8 are deferred until the
+  outstanding required acceptance passes, per the release contract.

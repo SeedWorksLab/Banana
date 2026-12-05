@@ -38,6 +38,7 @@ function ThemedContent() {
           <Stack.Screen name="dictation-settings" options={{ title: 'Dictation' }} />
           <Stack.Screen name="shops" options={{ title: t('settings.shops') }} />
           <Stack.Screen name="preferences-defaults" options={{ title: t('settings.preferencesDefaults') }} />
+          <Stack.Screen name="planning-engine" options={{ title: 'Week planning engine' }} />
           <Stack.Screen name="backup" options={{ title: t('screen.backup') }} />
           <Stack.Screen name="tutorial" options={{ headerShown: false }} />
           <Stack.Screen name="whats-new" options={{ title: t('screen.whatsNew') }} />

@@ -46,6 +46,7 @@ export function OptionField<T extends string | number>({
             accessibilityState={{ expanded: open }}
             aria-expanded={open}
             testID={`option-${label}`}
+            style={{ borderRadius: theme.radii.medium, overflow: 'hidden' }}
           >
             <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <PaperTextInput

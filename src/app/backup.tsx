@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { Button, Card, Portal, Text } from 'react-native-paper';
+import { Button, Card, Portal, Text } from '../components/rounded-paper';
 
 import { AppDialog } from '../components/app-dialog';
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { List, Switch, Text } from 'react-native-paper';
+import { List, Switch, Text } from './rounded-paper';
 import { getUpdatePreferences, saveUpdatePreferences } from '../database/update-preferences';
 import { useAppTheme } from '../theme';
 

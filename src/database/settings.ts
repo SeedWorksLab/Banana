@@ -3,6 +3,7 @@ import { CURRENCIES, THEME_MODES, WEEK_DAYS } from '../models';
 import type { Currency, Settings, ThemeMode, WeekDay } from '../models';
 import { getDatabase } from './database';
 import { DEFAULT_LANGUAGE, isLanguage } from '../i18n/types';
+import { parseCookEffort } from '../services/effort-service';
 
 export const DEFAULT_SETTINGS: Settings = {
   username: null,
@@ -12,6 +13,12 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultServings: 2,
   defaultWeeknightMinutes: 45,
   defaultWeekendMinutes: 90,
+  defaultWeeknightEffort: 'medium',
+  defaultWeekendEffort: 'high',
+  planBreakfast: true,
+  planLunch: true,
+  planDinner: true,
+  planSnack: false,
   dinnerOnly: false,
   planStartDay: 'sat',
   shoppingReminderHour: 9,
@@ -22,6 +29,12 @@ export const DEFAULT_SETTINGS: Settings = {
 
 type SettingsKey =
   | 'username'
+  | 'default_weeknight_effort'
+  | 'default_weekend_effort'
+  | 'plan_breakfast'
+  | 'plan_lunch'
+  | 'plan_dinner'
+  | 'plan_snack'
   | 'language'
   | 'theme_mode'
   | 'currency'
@@ -37,6 +50,12 @@ type SettingsKey =
 
 const SETTINGS_KEY_MAP: Record<keyof Settings, SettingsKey> = {
   username: 'username',
+  defaultWeeknightEffort: 'default_weeknight_effort',
+  defaultWeekendEffort: 'default_weekend_effort',
+  planBreakfast: 'plan_breakfast',
+  planLunch: 'plan_lunch',
+  planDinner: 'plan_dinner',
+  planSnack: 'plan_snack',
   language: 'language',
   themeMode: 'theme_mode',
   currency: 'currency',
@@ -78,6 +97,24 @@ function rowToSettings(rows: { key: SettingsKey; value: string }[]): Settings {
   const settings: Settings = { ...DEFAULT_SETTINGS };
   for (const row of rows) {
     switch (row.key) {
+      case 'plan_breakfast':
+        settings.planBreakfast = row.value === '1' || row.value === 'true';
+        break;
+      case 'plan_lunch':
+        settings.planLunch = row.value === '1' || row.value === 'true';
+        break;
+      case 'plan_dinner':
+        settings.planDinner = row.value === '1' || row.value === 'true';
+        break;
+      case 'plan_snack':
+        settings.planSnack = row.value === '1' || row.value === 'true';
+        break;
+      case 'default_weeknight_effort':
+        settings.defaultWeeknightEffort = parseCookEffort(row.value) ?? DEFAULT_SETTINGS.defaultWeeknightEffort;
+        break;
+      case 'default_weekend_effort':
+        settings.defaultWeekendEffort = parseCookEffort(row.value) ?? DEFAULT_SETTINGS.defaultWeekendEffort;
+        break;
       case 'username':
         settings.username = row.value.trim() || null;
         break;

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Card, List, Searchbar, Switch, Text, TextInput } from 'react-native-paper';
+import { Button, Card, List, Searchbar, Switch, Text, TextInput } from '../components/rounded-paper';
 import { View } from 'react-native';
 import { ScreenFade } from '../components/screen-fade';
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';

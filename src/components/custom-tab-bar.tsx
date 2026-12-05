@@ -36,7 +36,7 @@ function TabItem({
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      style={styles.tabItem}
+      style={[styles.tabItem, { borderRadius: theme.radii.large, overflow: 'hidden' }]}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}

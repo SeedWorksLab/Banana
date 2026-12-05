@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, Text, ActivityIndicator, Button } from 'react-native-paper';
+import { Card, Text, ActivityIndicator, Button } from '../components/rounded-paper';
 
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';
 import { ScreenFade } from '../components/screen-fade';

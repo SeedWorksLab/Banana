@@ -33,6 +33,7 @@ export function buildRecipeSummaries(
     category: recipe.category,
     prepMinutes: recipe.prepMinutes,
     cookMinutes: recipe.cookMinutes,
+    effort: recipe.effort,
     isFavorite: recipe.isFavorite,
     tags: tagsByRecipe.get(recipe.id) ?? [],
   }));
@@ -109,6 +110,7 @@ export function buildPlannerRecipes(
       category: summary.category,
       prepMinutes: summary.prepMinutes,
       cookMinutes: summary.cookMinutes,
+      effort: summary.effort,
       ingredientNames: ingredientNamesByRecipe.get(summary.id) ?? [],
       tags: summary.tags,
       servings: defaultServings,

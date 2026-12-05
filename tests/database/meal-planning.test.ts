@@ -28,12 +28,12 @@ it('migrates existing dinner plans without deleting them and persists independen
     expect(sqlite.prepare('SELECT free_text, pinned FROM slots').get()).toMatchObject({ free_text: 'Family dinner', pinned: 1 });
     expect((await getWeekDayBudgets(1, db))[0].mealSettings).toEqual([]);
     await setWeekDayMealSettings(1, 'mon', [
-      { mealType: 'breakfast', mode: 'cook', cookMinutes: 10, enabled: true },
-      { mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, enabled: true },
-      { mealType: 'dinner', mode: 'cook', cookMinutes: 45, enabled: true },
+      { mealType: 'breakfast', mode: 'cook', cookMinutes: 10, effort: 'low', enabled: true },
+      { mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, effort: null, enabled: true },
+      { mealType: 'dinner', mode: 'cook', cookMinutes: 45, effort: 'high', enabled: true },
     ], db);
     expect((await getWeekDayBudgets(1, db))[0].mealSettings[1]).toEqual({
-      mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, enabled: true,
+      mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, effort: null, enabled: true,
     });
     expect(sqlite.prepare("SELECT value FROM settings WHERE key = 'dinner_only'").get()).toMatchObject({ value: '0' });
   } finally {

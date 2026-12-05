@@ -30,7 +30,7 @@ export const SYNC_TABLES: readonly SyncTable[] = [
   {
     name: 'recipes',
     columns: ['name', 'description', 'category', 'source', 'is_builtin', 'is_favorite',
-      'is_wish', 'servings', 'prep_minutes', 'cook_minutes', 'notes', 'active', 'sort_order', 'deleted'],
+      'is_wish', 'servings', 'prep_minutes', 'cook_minutes', 'effort', 'notes', 'active', 'sort_order', 'deleted'],
     booleans: ['is_builtin', 'is_favorite', 'is_wish', 'active', 'deleted'],
   },
   {
@@ -96,6 +96,8 @@ export const SYNC_TABLES: readonly SyncTable[] = [
 export const SYNC_SETTINGS_KEYS = [
   'language', 'theme_mode', 'currency', 'default_servings', 'default_weeknight_minutes',
   'default_weekend_minutes', 'dinner_only', 'plan_start_day',
+  'default_weeknight_effort', 'default_weekend_effort',
+  'plan_breakfast', 'plan_lunch', 'plan_dinner', 'plan_snack',
   'shopping_reminder_hour', 'plan_reminder_day',
 ] as const;
 

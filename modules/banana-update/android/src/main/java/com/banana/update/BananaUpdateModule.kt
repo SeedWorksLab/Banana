@@ -17,6 +17,7 @@ import java.io.File
 class BananaUpdateModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("BananaUpdate")
+    Constant("supportedAbis") { android.os.Build.SUPPORTED_ABIS.toList() }
 
     AsyncFunction("downloadAndInstall") Coroutine { url: String, version: String ->
       val context = appContext.reactContext ?: error("Banana is not running.")

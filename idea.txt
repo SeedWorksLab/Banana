@@ -44,6 +44,27 @@ source of truth; credentials stay out of logs, exports and synced domain data.
 For 0.3.0 the user performs real-device acceptance testing after automated/static
 verification, with outstanding device checks explicitly reported.
 
+### Approved 0.3.1 scope amendment
+
+Planning availability is now expressed as Low, Medium or High cooking effort,
+not an elapsed-minute ceiling. Low covers heating frozen food in the oven;
+Medium covers some cooking or assembling a burger; High covers cooking a curry
+and substantial cleanup. Recipes store an explicit optional effort classification;
+unclassified recipes use Medium, without deriving effort from duration. Existing
+prep/cook minutes remain reference information. Per-meal settings and weekday/
+weekend defaults set the available effort; the pure planner and AI validation
+enforce it independently for each meal.
+
+Settings has a Week planning engine subpage with independent daily breakfast,
+lunch, dinner and snack defaults. These defaults apply where no individual meal
+override exists. Changing them does not delete existing meals or rewrite cooked
+or pinned choices. The overview no longer shows meal-count/cost/savings tiles.
+Cloud-enabled Settings shows a SeedWorks account bubble with username and the
+same profile-picture retrieval as Coconut. Existing unscheduled "Wish" recipes
+are labeled "Unplanned"; their functionality and internal compatibility fields
+are unchanged. These changes supersede the corresponding time/default-layout
+and overview descriptions below.
+
 ## 1. Purpose
 
 Banana solves one problem: deciding what to cook and then buying exactly the

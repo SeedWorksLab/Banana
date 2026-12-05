@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, SegmentedButtons, Text } from 'react-native-paper';
+import { Button, SegmentedButtons, Text } from '../components/rounded-paper';
 import { BananaLogo } from '../components/banana-logo';
 import { ScreenFade } from '../components/screen-fade';
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';

@@ -54,7 +54,7 @@ beforeEach(async () => {
 afterEach(() => sqlite.close());
 
 it('persists explicit cross-meal links, preserves other meal settings and buys a batch once', async () => {
-  await setWeekDayMealSettings(1, 'wed', [{ mealType: 'dinner', mode: 'eating_out', cookMinutes: 0, enabled: true }], db);
+  await setWeekDayMealSettings(1, 'wed', [{ mealType: 'dinner', mode: 'eating_out', cookMinutes: 0, effort: null, enabled: true }], db);
   await setMealLeftovers({ ...input, sourceUuid }, db);
   const slots = await getSlotsByWeek(1, db);
   expect(slots.find((slot) => slot.uuid === sourceUuid)).toMatchObject({ servings: 4, pinned: true });
@@ -62,8 +62,8 @@ it('persists explicit cross-meal links, preserves other meal settings and buys a
     kind: 'leftovers', mealType: 'lunch', recipeId: 1, servings: 2, batchSourceUuid: sourceUuid, pinned: true,
   });
   expect((await getWeekDayBudgets(1, db)).find((budget) => budget.day === 'wed')?.mealSettings).toEqual(expect.arrayContaining([
-    { mealType: 'lunch', mode: 'leftovers', cookMinutes: 0, enabled: true },
-    { mealType: 'dinner', mode: 'eating_out', cookMinutes: 0, enabled: true },
+    { mealType: 'lunch', mode: 'leftovers', cookMinutes: 0, effort: null, enabled: true },
+    { mealType: 'dinner', mode: 'eating_out', cookMinutes: 0, effort: null, enabled: true },
   ]));
   const meals = buildPlannedMeals(slots, [{ id: 1, servings: 2 }],
     [{ recipeId: 1, ingredientId: 1, quantity: 200, unit: 'g', optional: false }],

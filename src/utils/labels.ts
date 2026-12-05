@@ -117,3 +117,4 @@ export function categoryLabel(category: IngredientCategory): string {
 export function unitLabel(unit: Unit): string {
   return UNIT_LABELS[unit];
 }
+export const EFFORT_LABELS = { low: 'Low', medium: 'Medium', high: 'High' } as const;

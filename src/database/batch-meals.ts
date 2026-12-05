@@ -52,7 +52,7 @@ export async function setMealLeftovers(input: LeftoverMealInput, db?: SQLiteData
     }, database);
     await setWeekDayMealSettings(input.weekId, input.day, replaceMealSetting(
       mealSettingsForDay(budget ?? { mode: 'cook', cookMinutes: 45 }),
-      { mealType: input.mealType, mode: 'leftovers', cookMinutes: 0, enabled: true },
+      { mealType: input.mealType, mode: 'leftovers', cookMinutes: 0, effort: null, enabled: true },
     ), database);
   });
 }

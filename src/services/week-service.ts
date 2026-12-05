@@ -2,6 +2,7 @@ import { WEEK_DAYS, type DayMode, type MealType, type Slot, type WeekDay } from 
 import { addDays, weekDates } from '../utils/date';
 
 export interface DayPlan {
+  effort?: import('../models').CookEffort | null;
   day: WeekDay;
   date: string;
   mode: DayMode;
@@ -17,6 +18,7 @@ export interface DayBudgetLike {
 }
 
 export interface DefaultDayBudget {
+  effort?: import('../models').CookEffort | null;
   mode: DayMode;
   cookMinutes: number;
 }
@@ -55,6 +57,7 @@ export function buildDayPlans(
         date,
         mode: existing.mode,
         cookMinutes: existing.cookMinutes,
+        effort: (index >= 5 ? weekend : weeknight).effort,
         servings: existing.servings ?? defaultServings,
       };
     }
@@ -64,6 +67,7 @@ export function buildDayPlans(
       date,
       mode: fallback.mode,
       cookMinutes: fallback.cookMinutes,
+      effort: fallback.effort,
       servings: defaultServings,
     };
   });

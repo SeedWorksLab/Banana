@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import PlanScreen from '../../src/app/(tabs)/index';
@@ -64,6 +65,59 @@ beforeEach(() => {
   mockIngredients.length = 0;
   mockRecipeIngredients.length = 0;
   mockRecentUses.length = 0;
+});
+
+it('uses planner meal defaults in the overview and keeps per-day effort editable', async () => {
+  jest.replaceProperty(mockSettings, 'planBreakfast', false);
+  jest.replaceProperty(mockSettings, 'planSnack', true);
+  jest.replaceProperty(mockSettings, 'defaultWeeknightEffort', 'low');
+  await render(<PaperProvider theme={{ ...lightTheme, animation: { scale: 0 } }}><PlanScreen /></PaperProvider>);
+  await screen.findByTestId('day-card-mon');
+  expect(screen.queryByTestId('slot-breakfast-mon')).toBeNull();
+  expect(screen.getByTestId('slot-snack-mon')).toBeTruthy();
+  expect(screen.queryByLabelText('Add snack on Monday')).toBeNull();
+  expect(screen.getAllByText(/Low effort/).length).toBeGreaterThan(0);
+  await fireEvent.press(screen.getByTestId('slot-dinner-mon'));
+  expect(screen.queryByLabelText('Cooking minutes for this meal')).toBeNull();
+  expect(screen.getByLabelText('Cooking effort for this meal: Low')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('option-Cooking effort for this meal'));
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'High' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save meal settings' }));
+  expect(mockMeal).toHaveBeenCalledWith(1, 'mon', expect.objectContaining({ effort: 'high' }), mockPreferences.defaultServings, 1);
+});
+
+it('keeps next Monday explicitly rounded without elevated shadow artifacts', async () => {
+  await render(<PaperProvider theme={{ ...lightTheme, animation: { scale: 0 } }}><PlanScreen /></PaperProvider>);
+  await screen.findByTestId('day-card-mon');
+  await fireEvent.press(screen.getByText('Next week'));
+  expect(StyleSheet.flatten(screen.getByTestId('day-card-mon').props.style))
+    .toMatchObject({ borderRadius: lightTheme.radii.large, overflow: 'hidden' });
+});
+
+it('can enable an individual breakfast even when the planning default is off', async () => {
+  jest.replaceProperty(mockSettings, 'planBreakfast', false);
+  await render(<PaperProvider theme={{ ...lightTheme, animation: { scale: 0 } }}><PlanScreen /></PaperProvider>);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Edit Monday' }));
+  await fireEvent.press(screen.getByTestId('option-Meal'));
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'Breakfast' }));
+  const toggle = screen.getByRole('switch', { name: 'Plan breakfast' });
+  expect(toggle.props.accessibilityState.checked).toBe(false);
+  await fireEvent(toggle, 'valueChange', true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save meal settings' }));
+  expect(mockMeal).toHaveBeenCalledWith(1, 'mon', expect.objectContaining({ mealType: 'breakfast', enabled: true }), mockPreferences.defaultServings, 1);
+});
+
+it('omits the overview stat bubbles in both weeks while keeping planning and shopping actions', async () => {
+  await render(<PaperProvider theme={{ ...lightTheme, animation: { scale: 0 } }}><PlanScreen /></PaperProvider>);
+  await screen.findByTestId('day-card-mon');
+  for (const week of ['This week', 'Next week']) {
+    await fireEvent.press(screen.getByText(week));
+    for (const label of ['Meals', 'Est. cost', 'Savings']) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
+    expect(screen.getByRole('button', { name: 'Plan the week' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Build shopping list' })).toBeTruthy();
+  }
 });
 
 it('does not recommend allergenic, inactive or placeholder wish recipes in discovery', async () => {
@@ -205,7 +259,7 @@ it('edits a linked leftover directly instead of redirecting to the cooking day',
     batchSourceUuid: 'meal-1', pinned: true,
   }));
   mockBudgets.push(batchBudget({ day: 'wed', mealSettings: [
-    { mealType: 'lunch', mode: 'leftovers', cookMinutes: 0, enabled: true },
+    { mealType: 'lunch', mode: 'leftovers', cookMinutes: 0, effort: null, enabled: true },
   ] }));
   await render(<PaperProvider theme={{ ...lightTheme, animation: { scale: 0 } }}><PlanScreen /></PaperProvider>);
   await fireEvent.press(await screen.findByTestId('slot-lunch-wed'));

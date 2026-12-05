@@ -4,7 +4,7 @@ export function batchRecipe(patch: Partial<Recipe> = {}): Recipe {
   return {
     id: 1, uuid: 'recipe-1', name: 'Curry', description: null, category: 'dinner', source: 'own',
     isBuiltin: false, isFavorite: false, isWish: false, servings: 2, prepMinutes: 10, cookMinutes: 20,
-    notes: null, active: true, sortOrder: 0, deleted: false,
+    effort: null, notes: null, active: true, sortOrder: 0, deleted: false,
     createdAt: '2026-11-23T12:00:00.000Z', updatedAt: '2026-11-23T12:00:00.000Z', ...patch,
   };
 }

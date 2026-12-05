@@ -1,5 +1,6 @@
 import {
   CURRENCIES,
+  COOK_EFFORTS,
   DAY_MODES,
   INGREDIENT_CATEGORIES,
   MEAL_TYPES,
@@ -7,6 +8,7 @@ import {
   UNITS,
   WEEK_DAYS,
   type Currency,
+  type CookEffort,
   type DayMode,
   type IngredientCategory,
   type MealType,
@@ -25,6 +27,7 @@ export interface AgentRecipeIngredient {
 }
 
 export interface AgentRecipe {
+  effort: CookEffort | null;
   name: string;
   description: string | null;
   servings: number;
@@ -57,11 +60,12 @@ export type PlanEditAction =
       servings: number | null;
     }
   | { type: 'clear_slot'; day: WeekDay; mealType: MealType }
-  | { type: 'set_meal'; day: WeekDay; mealType: MealType; mode: MealMode; cookMinutes: number | null; enabled: boolean }
+  | { type: 'set_meal'; day: WeekDay; mealType: MealType; mode: MealMode; cookMinutes: number | null; effort: CookEffort | null; enabled: boolean }
   | {
       type: 'set_day';
       day: WeekDay;
       mode: DayMode | null;
+      effort: CookEffort | null;
       cookMinutes: number | null;
       servings: number | null;
       homeName: string | null;
@@ -214,6 +218,7 @@ export function parseAgentRecipe(value: unknown, fallbackWish = false): AgentRec
     .filter((step): step is string => step !== null);
   return {
     name,
+    effort: readEnum(value.effort, COOK_EFFORTS),
     description: readString(value.description),
     servings: readPositiveInt(value.servings, 2),
     prepMinutes: Math.max(0, Math.round(readNumber(value.prepMinutes) ?? 10)),
@@ -281,6 +286,7 @@ function parsePlanEditAction(value: unknown): PlanEditAction | null {
     if (!day || !mealType || !mode) return null;
     return {
       type, day, mealType, mode, enabled: value.enabled === undefined ? true : readBool(value.enabled),
+      effort: readEnum(value.effort, COOK_EFFORTS),
       cookMinutes: readNumber(value.cookMinutes) === null ? null : Math.max(0, Math.round(readNumber(value.cookMinutes) ?? 0)),
     };
   }
@@ -293,6 +299,7 @@ function parsePlanEditAction(value: unknown): PlanEditAction | null {
       type,
       day,
       mode: readEnum(value.mode, DAY_MODES),
+      effort: readEnum(value.effort, COOK_EFFORTS),
       cookMinutes:
         readNumber(value.cookMinutes) === null ? null : readPositiveInt(value.cookMinutes, 45),
       servings: readNumber(value.servings) === null ? null : readPositiveInt(value.servings, 2),

@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Button, Card, Chip, Divider, FAB, IconButton, List, SegmentedButtons, Switch, Text, TextInput } from 'react-native-paper';
+import { Button, Card, Chip, Divider, FAB, IconButton, List, SegmentedButtons, Switch, Text, TextInput } from '../../components/rounded-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 import { ScreenFade } from '../../components/screen-fade';
 import { KeyboardAwareScrollView } from '../../components/keyboard-aware-scroll-view';
 import { EmptyState } from '../../components/empty-state';
-import { StatCard } from '../../components/stat-card';
 import { ScreenToast } from '../../components/screen-toast';
 import { AppDialog } from '../../components/app-dialog';
 import { NumberField } from '../../components/number-field';
@@ -15,7 +14,7 @@ import { ScrollableTextInput } from '../../components/scrollable-text-input';
 import { OptionField } from '../../components/option-field';
 import { useAppTheme } from '../../theme';
 import { useAppData, type WeekPlan } from '../../data/DataProvider';
-import { MEAL_MODES, MEAL_TYPES, WEEK_DAYS, type DayMode, type MealMode, type MealType, type WeekDay } from '../../models';
+import { MEAL_MODES, MEAL_TYPES, WEEK_DAYS, type CookEffort, type DayMode, type MealMode, type MealType, type WeekDay } from '../../models';
 import { filterRecipesForPreferences } from '../../services/preference-service';
 import { recommendRecipes } from '../../services/discovery-service';
 import {
@@ -27,20 +26,18 @@ import {
 import {
   buildIngredientFactsByRecipe,
   buildIngredientNamesByRecipe,
-  buildPlannedMeals,
   buildPlannerRecipes,
   buildRecipeSummaries,
 } from '../../data/selectors';
-import { buildShoppingList } from '../../services/shopping-list-service';
-import { bestDealForIngredient, isDealActive, type IngredientDeal } from '../../services/deal-service';
-import { allowsRecipeForMeal, mealSettingsForDay } from '../../services/meal-settings-service';
-import { buildDayPlans, isPastPlanDay, weekProgress, weekRange } from '../../services/week-service';
-import { formatCents } from '../../utils/currency';
+import { isDealActive } from '../../services/deal-service';
+import { allowsRecipeForMeal, defaultPlannedMeals, mealSettingsForDay } from '../../services/meal-settings-service';
+import { buildDayPlans, isPastPlanDay, weekRange } from '../../services/week-service';
 import { addDays, formatDate, todayDate, weekStart } from '../../utils/date';
-import { DAY_MODE_LABELS, MEAL_TYPE_LABELS, weekDayLabel } from '../../utils/labels';
+import { DAY_MODE_LABELS, EFFORT_LABELS, MEAL_TYPE_LABELS, weekDayLabel } from '../../utils/labels';
 import { expiringIngredients, soonLabel } from '../../services/expiry-service';
 import { batchMealDetails, leftoverSources } from '../../services/batch-cooking-service';
 import { BatchMealSummary } from '../../components/batch-meal-summary';
+import { EffortField } from '../../components/effort-field';
 
 const MEAL_MODE_OPTIONS = MEAL_MODES.map((mode) => ({
   value: mode,
@@ -88,6 +85,7 @@ export default function PlanScreen() {
   const [editMealType, setEditMealType] = useState<MealType>('dinner');
   const [editEnabled, setEditEnabled] = useState(true);
   const [editMinutes, setEditMinutes] = useState<number | null>(30);
+  const [editEffort, setEditEffort] = useState<CookEffort>('medium');
   const [editServings, setEditServings] = useState<number | null>(2);
   const [editBatchDays, setEditBatchDays] = useState(1);
   const [editLeftoverSourceUuid, setEditLeftoverSourceUuid] = useState<string | null>(null);
@@ -203,25 +201,26 @@ export default function PlanScreen() {
     return buildDayPlans(weekStartDate, plan.budgets, {
       mode: 'cook',
       cookMinutes: settings.defaultWeeknightMinutes,
+      effort: settings.defaultWeeknightEffort,
     }, {
       mode: 'cook',
       cookMinutes: settings.defaultWeekendMinutes,
+      effort: settings.defaultWeekendEffort,
     }, preferences.defaultServings);
-  }, [plan, weekStartDate, settings.defaultWeeknightMinutes, settings.defaultWeekendMinutes, preferences.defaultServings]);
+  }, [plan, weekStartDate, settings.defaultWeeknightMinutes, settings.defaultWeekendMinutes, settings.defaultWeeknightEffort, settings.defaultWeekendEffort, preferences.defaultServings]);
 
-  const progress = useMemo(() => weekProgress(plan?.slots ?? []), [plan]);
   const recipeNameById = useMemo(
     () => new Map(recipes.map((recipe) => [recipe.id, recipe.name])),
     [recipes]
   );
   const wishOptions = useMemo(
     () => summaries.filter((recipe) => allowsRecipeForMeal(recipe, {
-      mealType: editMealType, mode: editMode, cookMinutes: editMinutes ?? 45, enabled: true,
+      mealType: editMealType, mode: editMode, cookMinutes: editMinutes ?? 45, effort: editEffort, enabled: true,
     })).sort((a, b) => a.name.localeCompare(b.name)).map((recipe) => ({
       value: recipe.id,
       label: recipe.name,
     })),
-    [summaries, editMealType, editMode, editMinutes]
+    [summaries, editMealType, editMode, editMinutes, editEffort]
   );
   const homeByDay = useMemo(
     () => new Map((plan?.budgets ?? []).map((budget) => [budget.day, budget.homeId])),
@@ -260,45 +259,6 @@ export default function PlanScreen() {
     [ingredients]
   );
 
-  const estimated = useMemo(() => {
-    if (!plan) {
-      return null;
-    }
-    const meals = buildPlannedMeals(plan.slots, recipes, recipeIngredients, ingredients, plan.budgets, defaultHome?.id ?? null, recipeTags);
-    const today = todayDate();
-    const bestDeals = new Map<number, IngredientDeal>();
-    const wanted = new Set<number>();
-    for (const meal of meals) {
-      for (const ingredient of meal.ingredients) {
-        wanted.add(ingredient.ingredientId);
-      }
-    }
-    for (const ingredientId of wanted) {
-      const best = bestDealForIngredient(
-        ingredientId,
-        deals,
-        dealMatches,
-        today,
-        settings.currency
-      );
-      if (best) {
-        bestDeals.set(ingredientId, best);
-      }
-    }
-    return buildShoppingList({ meals, pantryItems, bestDeals });
-  }, [
-    plan,
-    recipes,
-    recipeIngredients,
-    ingredients,
-    deals,
-    dealMatches,
-    pantryItems,
-    settings.currency,
-    defaultHome,
-    recipeTags,
-  ]);
-
   const handlePlanWeek = useCallback(async () => {
     if (!plan) {
       return;
@@ -328,9 +288,9 @@ export default function PlanScreen() {
     }
   }, [plan, regenerateShoppingList, router]);
 
-  const openDayEditor = useCallback((day: { day: WeekDay; mode: DayMode; cookMinutes: number; servings: number }, mealType: MealType = 'dinner') => {
+  const openDayEditor = useCallback((day: { day: WeekDay; mode: DayMode; cookMinutes: number; effort?: CookEffort | null; servings: number }, mealType: MealType = 'dinner') => {
     const budget = plan?.budgets.find((entry) => entry.day === day.day);
-    const meal = mealSettingsForDay(budget ?? day).find((entry) => entry.mealType === mealType);
+    const meal = mealSettingsForDay({ ...(budget ?? day), effort: day.effort }, defaultPlannedMeals(settings)).find((entry) => entry.mealType === mealType);
     const wish = plan?.slots.find((slot) => slot.day === day.day && slot.mealType === mealType && slot.pinned);
     if (wish?.cookedAt || (wish?.batchSourceUuid && plan?.slots.find((slot) => slot.uuid === wish.batchSourceUuid)?.cookedAt)) {
       setToast('This batch is already cooked or eaten. Its reservations cannot be changed.');
@@ -344,13 +304,14 @@ export default function PlanScreen() {
     setEditEnabled(meal?.enabled ?? mealType !== 'snack');
     setEditMode(wish?.batchSourceUuid ? 'leftovers' : meal?.mode ?? 'cook');
     setEditMinutes(meal?.cookMinutes ?? day.cookMinutes);
+    setEditEffort(meal?.effort ?? day.effort ?? 'medium');
     setEditServings(wish ? batchMealDetails(wish, plan?.slots ?? []).mealServings : day.servings);
     setEditBatchDays(1);
     setEditLeftoverSourceUuid(wish?.batchSourceUuid ?? null);
     setEditHomeId(homeByDay.get(day.day) ?? activeHomeId);
     setEditWishRecipeId(wish?.recipeId ?? null);
     setEditWishText(wish?.freeText ?? '');
-  }, [homeByDay, activeHomeId, plan]);
+  }, [homeByDay, activeHomeId, plan, settings]);
 
   const handleSaveDay = useCallback(async () => {
     if (!plan || editingDay === null || editMinutes === null || editServings === null) {
@@ -376,10 +337,10 @@ export default function PlanScreen() {
         if (editWishRecipeId === null || editMode !== 'cook') {
           throw new Error('Choose a recipe and Cook mode to cook for multiple days.');
         }
-        await cookForDays(plan.week.id, editingDay, editMealType, editWishRecipeId, editBatchDays, editServings, editMinutes, editHomeId);
+        await cookForDays(plan.week.id, editingDay, editMealType, editWishRecipeId, editBatchDays, editServings, editMinutes, editHomeId, editEffort);
       } else {
         await setMealBudget(plan.week.id, editingDay, {
-          mealType: editMealType, mode: editMode, cookMinutes: editMinutes, enabled: editEnabled,
+          mealType: editMealType, mode: editMode, cookMinutes: editMinutes, effort: editEffort, enabled: editEnabled,
         }, editServings, editHomeId);
         if (editEnabled) await setDayWish(
         plan.week.id,
@@ -397,7 +358,7 @@ export default function PlanScreen() {
     } finally {
       setBusy(false);
     }
-  }, [plan, editingDay, editMode, editMinutes, editServings, editHomeId, editWishRecipeId, editWishText, setMealBudget, setDayWish, cookForDays, setMealLeftovers, editLeftoverSourceUuid, editBatchDays, load, editMealType, editEnabled]);
+  }, [plan, editingDay, editMode, editMinutes, editEffort, editServings, editHomeId, editWishRecipeId, editWishText, setMealBudget, setDayWish, cookForDays, setMealLeftovers, editLeftoverSourceUuid, editBatchDays, load, editMealType, editEnabled]);
 
   const closeDayEditor = useCallback(() => {
     dictationAttempt.current += 1;
@@ -581,28 +542,6 @@ export default function PlanScreen() {
           />
         </View>
 
-        <View style={styles.statsRow}>
-          <StatCard
-            label="Meals"
-            value={progress.planned}
-            format={(value) => String(value)}
-            tone="neutral"
-          />
-          <StatCard
-            label="Est. cost"
-            value={estimated ? estimated.estimatedTotalCents : null}
-            format={(value) => formatCents(value, settings.currency)}
-            tone="pricey"
-            sub={estimated ? `${estimated.pricedLines} priced` : null}
-          />
-          <StatCard
-            label="Savings"
-            value={estimated ? estimated.estimatedSavingsCents : null}
-            format={(value) => formatCents(value, settings.currency)}
-            tone="saving"
-          />
-        </View>
-
         <View style={styles.actions}>
           <Button
             mode="contained"
@@ -675,13 +614,14 @@ export default function PlanScreen() {
         ) : (
           dayPlans.map((day) => {
             const slots = plan.slots.filter((slot) => slot.day === day.day);
-            const meals = mealSettingsForDay(plan.budgets.find((budget) => budget.day === day.day) ?? day);
+             const meals = mealSettingsForDay({ ...(plan.budgets.find((budget) => budget.day === day.day) ?? day), effort: day.effort }, defaultPlannedMeals(settings));
             const isToday = day.date === today;
             const expanded = expandedDays[day.date] ?? !isPastPlanDay(day.date, today);
             const homeName = homeNameById.get(homeByDay.get(day.day) ?? activeHomeId);
             return (
-              <Card key={day.day} testID={`day-card-${day.day}`}
-                style={[styles.card, isToday ? {
+               <Card key={day.day} testID={`day-card-${day.day}`} mode="outlined"
+                 contentStyle={{ borderRadius: theme.radii.large, overflow: 'hidden' }}
+                 style={[styles.card, { borderRadius: theme.radii.large, borderColor: theme.borders.border }, isToday ? {
                   borderColor: theme.colors.primary,
                   borderWidth: theme.spacing[1] / 2,
                 } : null]}>
@@ -736,7 +676,7 @@ export default function PlanScreen() {
                         <View style={{ flex: 1, paddingVertical: theme.spacing[1] }}>
                           <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
                             {MEAL_TYPE_LABELS[meal.mealType]} · {slot?.kind === 'leftovers' ? 'Leftovers · No cooking'
-                              : meal.mode === 'eating_out' ? 'Eating out' : `${meal.cookMinutes} min · ${DAY_MODE_LABELS[meal.mode]}`}
+                               : meal.mode === 'eating_out' ? 'Eating out' : `${EFFORT_LABELS[meal.effort ?? day.effort ?? 'medium']} effort · ${DAY_MODE_LABELS[meal.mode]}`}
                           </Text>
                         {slot?.recipeId ? (
                           <Pressable onPress={() => router.push(`/recipe/${slot.recipeId}`)}
@@ -841,13 +781,12 @@ export default function PlanScreen() {
               const day = dayPlans.find((entry) => entry.day === editingDay);
               if (value && day) openDayEditor(day, value);
             }} />
-          {editMealType === 'snack' ? (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text>Plan a snack</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text>{editMealType === 'snack' ? 'Plan a snack' : `Plan ${editMealType}`}</Text>
               <Switch value={editEnabled} onValueChange={setEditEnabled} accessibilityRole="switch"
-                accessibilityLabel="Plan a snack" accessibilityState={{ checked: editEnabled }} />
-            </View>
-          ) : null}
+                accessibilityLabel={editMealType === 'snack' ? 'Plan a snack' : `Plan ${editMealType}`}
+                accessibilityState={{ checked: editEnabled }} />
+          </View>
           <OptionField
             label="Meal mode"
             value={editMode}
@@ -877,11 +816,10 @@ export default function PlanScreen() {
                 To remove this reservation and cook something else, change Meal mode to Cook.
               </Text> : null}
             </View>
-          ) : <NumberField
-            label="Cooking minutes for this meal"
-            value={editMinutes}
-            integer
-            onChange={setEditMinutes}
+          ) : <EffortField
+            label="Cooking effort for this meal"
+            value={editEffort}
+            onChange={setEditEffort}
           />}
           <NumberField
             label="Portions to eat at this meal"
@@ -1002,10 +940,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 12,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 8,
   },
   actions: {
     flexDirection: 'row',

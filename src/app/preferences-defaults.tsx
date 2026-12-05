@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Text, TextInput } from 'react-native-paper';
+import { Card, Text, TextInput } from '../components/rounded-paper';
 import { ScreenFade } from '../components/screen-fade';
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';
 import { NumberField } from '../components/number-field';
@@ -66,11 +66,7 @@ export default function PreferencesDefaultsScreen() {
             <Text variant="titleMedium">{t('settings.planning')}</Text>
             <NumberField label={t('settings.servings')} value={settings.defaultServings} integer
               onChange={(value) => value !== null && void saveSettings({ defaultServings: value })} />
-            <NumberField label={t('settings.weeknight')} value={settings.defaultWeeknightMinutes} integer
-              onChange={(value) => value !== null && void saveSettings({ defaultWeeknightMinutes: value })} />
-            <NumberField label={t('settings.weekend')} value={settings.defaultWeekendMinutes} integer
-              onChange={(value) => value !== null && void saveSettings({ defaultWeekendMinutes: value })} />
-            <Text variant="bodySmall">{t('settings.mealDefaultsHint')}</Text>
+            <Text variant="bodySmall">Choose meals and cooking effort in Settings → Week planning engine.</Text>
           </Card.Content>
         </Card>
         <Card>

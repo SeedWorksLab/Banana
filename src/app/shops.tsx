@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Card, List, Switch, Text } from 'react-native-paper';
+import { Card, List, Switch, Text } from '../components/rounded-paper';
 import { ScreenFade } from '../components/screen-fade';
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';
 import { useAppData } from '../data/DataProvider';

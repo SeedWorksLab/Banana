@@ -38,3 +38,11 @@ it('wraps a long recipe name without shrinking or pushing out its duration', asy
   expect(title.props.numberOfLines).toBeUndefined();
   expect(StyleSheet.flatten(duration.props.style)).toMatchObject({ flexShrink: 0 });
 });
+
+it('labels unscheduled wish recipes Unplanned without changing their identity', async () => {
+  mockRecipes = [{ id: 8, name: 'Weekend cake', category: 'snack', prepMinutes: 10, cookMinutes: 30, isWish: true }];
+  const view = await render(<PaperProvider theme={lightTheme}><RecipesScreen /></PaperProvider>);
+  expect(view.getByText('Unplanned')).toBeTruthy();
+  expect(view.queryByText('Wish')).toBeNull();
+  expect(view.getByTestId('recipe-name-8')).toBeTruthy();
+});

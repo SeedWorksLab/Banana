@@ -1,4 +1,4 @@
-import type { MealSetting } from '../models';
+import type { CookEffort, MealSetting } from '../models';
 import {
   parseNewspaperValue,
   parsePlanEditValue,
@@ -42,6 +42,7 @@ export interface PlanEditContext {
     batchSourceUuid: string | null;
   }[];
   recipes: {
+    effort?: CookEffort | null;
     id: number;
     name: string;
     minutes: number;

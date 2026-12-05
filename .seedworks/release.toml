@@ -11,6 +11,7 @@ tag_prefix = "v"
 staging_dir = "build/releases"
 title = "{name} {version}"
 checksums = true
+ordered_assets = true
 
 [version]
 command = ["node", "scripts/update-version.js", "{version}"]
@@ -44,7 +45,7 @@ run = ["git", "restore", "package.json"]
 
 [[build.steps]]
 name = "Build release APK"
-run = ["./gradlew", "assembleRelease", "--no-daemon"]
+run = ["./gradlew", "assembleRelease", "-Pseedworks.splitApks=true", "--no-daemon"]
 cwd = "android"
 
 [[build.steps]]
@@ -52,7 +53,31 @@ name = "Export web bundle"
 run = ["npx", "expo", "export", "--platform", "web"]
 
 [[artifacts]]
-path = "android/app/build/outputs/apk/release/app-release.apk"
+path = "android/app/build/outputs/apk/release/app-universal-release.apk"
 name = "banana-{version}.apk"
 platform = "Android"
 purpose = "Android APK signed with the debug keystore, for sideloading."
+
+[[artifacts]]
+path = "android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+name = "banana-{version}-arm64-v8a.apk"
+platform = "Android (ARM64)"
+purpose = "Smaller APK for modern Android phones."
+
+[[artifacts]]
+path = "android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk"
+name = "banana-{version}-armeabi-v7a.apk"
+platform = "Android (ARMv7)"
+purpose = "Smaller APK for 32-bit ARM devices."
+
+[[artifacts]]
+path = "android/app/build/outputs/apk/release/app-x86-release.apk"
+name = "banana-{version}-x86.apk"
+platform = "Android (x86)"
+purpose = "Smaller APK for 32-bit Intel devices/emulators."
+
+[[artifacts]]
+path = "android/app/build/outputs/apk/release/app-x86_64-release.apk"
+name = "banana-{version}-x86_64.apk"
+platform = "Android (x86_64)"
+purpose = "Smaller APK for 64-bit Intel devices/emulators."

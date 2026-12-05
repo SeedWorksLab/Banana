@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Snackbar, Text } from 'react-native-paper';
+import { Button, Snackbar, Text } from './rounded-paper';
 import { useShareIntent } from 'expo-share-intent';
 
 import { AppDialog } from './app-dialog';

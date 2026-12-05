@@ -5,11 +5,13 @@ import { PaperProvider } from 'react-native-paper';
 import SettingsScreen from '../../src/app/(tabs)/settings';
 import ShopsScreen from '../../src/app/shops';
 import PreferencesDefaultsScreen from '../../src/app/preferences-defaults';
+import PlanningEngineScreen from '../../src/app/planning-engine';
 import { lightTheme } from '../../src/theme';
 import { DEFAULT_SETTINGS as mockSettings } from '../../src/database/settings';
 import { DEFAULT_PREFERENCES as mockPreferences } from '../../src/database/preferences';
 
 const mockPush = jest.fn();
+const mockSyncState = { enabled: false };
 const mockSaveSettings = jest.fn(async () => {});
 const mockSavePreferences = jest.fn(async () => {});
 const mockSetStoreEnabled = jest.fn(async () => {});
@@ -34,7 +36,8 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('../../src/data/DataProvider', () => ({
   useAppData: () => ({
-    settings: mockSettings, preferences: mockPreferences,
+     settings: mockSettings, preferences: mockPreferences,
+     syncState: mockSyncState, seedWorksEmail: 'account@example.test',
     saveSettings: mockSaveSettings, savePreferences: mockSavePreferences,
     setStoreEnabled: mockSetStoreEnabled,
     stores: [
@@ -44,8 +47,37 @@ jest.mock('../../src/data/DataProvider', () => ({
   }),
 }));
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockSyncState.enabled = false;
+});
 const theme = { ...lightTheme, animation: { scale: 0 } };
+
+it('opens the week planning engine and saves independent meal and effort defaults', async () => {
+  const view = await render(<PaperProvider theme={theme}><SettingsScreen /></PaperProvider>);
+  await fireEvent.press(screen.getByRole('button', { name: 'Week planning engine' }));
+  expect(mockPush).toHaveBeenCalledWith('/planning-engine');
+  await view.rerender(<PaperProvider theme={theme}><PlanningEngineScreen /></PaperProvider>);
+  await fireEvent(screen.getByRole('switch', { name: 'Plan breakfast by default' }), 'valueChange', false);
+  expect(mockSaveSettings).toHaveBeenCalledWith({ planBreakfast: false });
+  await fireEvent(screen.getByRole('switch', { name: 'Plan snack by default' }), 'valueChange', true);
+  expect(mockSaveSettings).toHaveBeenCalledWith({ planSnack: true });
+  await fireEvent.press(screen.getByTestId('option-Weeknight cooking effort'));
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'Low' }));
+  expect(mockSaveSettings).toHaveBeenCalledWith({ defaultWeeknightEffort: 'low' });
+  expect(screen.queryByLabelText('Weeknight cooking minutes')).toBeNull();
+});
+
+it('shows the account bubble only with cloud enabled and opens account settings', async () => {
+  const view = await render(<PaperProvider theme={theme}><SettingsScreen /></PaperProvider>);
+  expect(screen.queryByTestId('settings-account-bubble')).toBeNull();
+  mockSyncState.enabled = true;
+  await view.rerender(<PaperProvider theme={theme}><SettingsScreen /></PaperProvider>);
+  expect(screen.getByTestId('settings-account-bubble')).toBeTruthy();
+  expect(screen.getAllByText('account@example.test')).toHaveLength(2);
+  await fireEvent.press(screen.getByTestId('settings-account-bubble'));
+  expect(mockPush).toHaveBeenCalledWith('/seedworks');
+});
 
 it('replaces the inline shops, preferences and planning controls with two independent links', async () => {
   await render(<PaperProvider theme={theme}><SettingsScreen /></PaperProvider>);

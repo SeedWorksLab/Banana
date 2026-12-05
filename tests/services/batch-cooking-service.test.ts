@@ -46,7 +46,7 @@ describe('explicit leftover links', () => {
   it('excludes other homes, restaurants, deleted meals, cooked batches and leftovers as sources', () => {
     expect(leftoverSources([source], [batchBudget({ homeId: 2 })], target, 1)).toEqual([]);
     expect(leftoverSources([source], [batchBudget({ mealSettings: [
-      { mealType: 'dinner', mode: 'eating_out', enabled: true, cookMinutes: 0 },
+      { mealType: 'dinner', mode: 'eating_out', enabled: true, cookMinutes: 0, effort: null },
     ] })], target, 1)).toEqual([]);
     for (const candidate of [
       { ...source, deleted: true }, { ...source, uuid: null },

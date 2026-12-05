@@ -65,10 +65,11 @@ class BananaSpeechModule : Module() {
   private fun privateFile(uri: String): File {
     val context = appContext.reactContext ?: error("Banana is not running.")
     require(Uri.parse(uri).scheme == "file") { "Only local audio and models are allowed." }
-    val file = File(Uri.parse(uri).path ?: error("Invalid file.")).canonicalFile
-    val root = context.applicationInfo.dataDir
-    require(file.path.startsWith("$root/")) { "The file must belong to Banana." }
-    return file
+    // Android may expose the same private directory through /data/data and /data/user/0.
+    return PrivateFiles.requireOwned(
+      File(context.applicationInfo.dataDir),
+      File(Uri.parse(uri).path ?: error("Invalid file."))
+    )
   }
 
   // Expo Audio records AAC on Android; whisper.cpp requires PCM WAV input.

@@ -13,6 +13,7 @@ import type {
   AiRunKind,
   AiState,
   Currency,
+  CookEffort,
   Deal,
   DealMatch,
   DayMode,
@@ -118,7 +119,7 @@ import { ensureWeek, getWeek, setWeekStatus as setWeekStatusRow } from '../datab
 import { isoNow, todayDate, weekStart } from '../utils/date';
 import { buildShoppingList, type PlannedMeal } from '../services/shopping-list-service';
 import { isEatingOut, type RatingEntry } from '../services/recipe-service';
-import { allowsRecipeForMeal, mealSettingsForDay, replaceMealSetting } from '../services/meal-settings-service';
+import { allowsRecipeForMeal, planningMealSettings, replaceMealSetting } from '../services/meal-settings-service';
 import { matchTicketLines, parseTicketText } from '../services/ticket-service';
 import {
   bestDealForIngredient,
@@ -285,7 +286,7 @@ export interface AppData {
     mealType?: MealType
   ) => Promise<void>;
   createSlot: (input: SlotInput) => Promise<number>;
-  cookForDays: (weekId: number, day: WeekDay, mealType: MealType, recipeId: number, days: number, servings: number, cookMinutes: number, homeId: number | null) => Promise<void>;
+  cookForDays: (weekId: number, day: WeekDay, mealType: MealType, recipeId: number, days: number, servings: number, cookMinutes: number, homeId: number | null, effort?: CookEffort) => Promise<void>;
   setMealLeftovers: (weekId: number, day: WeekDay, mealType: MealType, sourceUuid: string, servings: number, homeId: number | null) => Promise<void>;
   updateSlot: (id: number, input: Omit<SlotInput, 'weekId'>) => Promise<void>;
   deleteSlot: (id: number) => Promise<void>;
@@ -548,6 +549,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         deals,
         dealMatches,
         preferences,
+        settings,
       });
       try {
         const result = await runPlanEdit(ai, context, instruction);
@@ -588,6 +590,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         deals,
         dealMatches,
         preferences,
+        settings,
       });
     };
 
@@ -887,7 +890,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             servings, homeId,
           }, db);
           await setWeekDayMealSettings(weekId, day,
-            replaceMealSetting(mealSettingsForDay(current ?? { mode: 'cook', cookMinutes: settings.defaultWeeknightMinutes }), meal), db);
+            replaceMealSetting(planningMealSettings(day, current, settings), meal), db);
           const weekSlots = await getSlotsByWeek(weekId, db);
           const slots = weekSlots.filter((slot) => slot.day === day && slot.mealType === meal.mealType);
           for (const slot of slots) {
@@ -924,7 +927,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           if (recipeId !== null) {
             const recipe = recipes.find((entry) => entry.id === recipeId);
             const budget = (await getWeekDayBudgets(weekId, db)).find((entry) => entry.day === day);
-            const meal = mealSettingsForDay(budget ?? { mode: 'cook', cookMinutes: 45 }).find((entry) => entry.mealType === mealType);
+            const meal = planningMealSettings(day, budget, settings).find((entry) => entry.mealType === mealType);
             const tags = recipeTags.filter((tag) => tag.recipeId === recipeId).map((tag) => tag.tag);
             if (!recipe || !meal || !allowsRecipeForMeal({ ...recipe, tags }, meal)) {
               throw new Error('Choose a recipe suitable for this meal. Restaurants require Eating out.');
@@ -973,7 +976,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           );
         });
       },
-      cookForDays: async (weekId, day, mealType, recipeId, days, servings, cookMinutes, homeId) => {
+      cookForDays: async (weekId, day, mealType, recipeId, days, servings, cookMinutes, homeId, effort = 'medium') => {
         const batch = planBatchCooking(day, days, servings);
         await withDb(async (db) => {
           await db.withTransactionAsync(async () => {
@@ -997,7 +1000,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             const recipe = recipes.find((entry) => entry.id === recipeId);
             const tags = recipeTags.filter((tag) => tag.recipeId === recipeId).map((tag) => tag.tag);
             if (!recipe || !allowsRecipeForMeal({ ...recipe, tags },
-              { mealType, mode: 'cook', cookMinutes, enabled: true })) throw new Error('Choose a suitable home-cooked recipe.');
+              { mealType, mode: 'cook', cookMinutes, effort, enabled: true })) throw new Error('Choose a suitable home-cooked recipe.');
             for (const slot of affected) {
               if (slot.batchSourceUuid && slot.batchSourceUuid !== source?.uuid) {
                 throw new Error('A selected meal belongs to another batch.');
@@ -1011,8 +1014,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               cookMinutes: sourceMinutes, servings, homeId,
             }, db);
             await setWeekDayMealSettings(weekId, day,
-              replaceMealSetting(mealSettingsForDay(sourceBudget ?? { mode: 'cook', cookMinutes: sourceMinutes }),
-                { mealType, mode: 'cook', cookMinutes, enabled: true }), db);
+              replaceMealSetting(planningMealSettings(day, sourceBudget, settings),
+                { mealType, mode: 'cook', cookMinutes, effort, enabled: true }), db);
             for (const slot of affected) await deleteSlotRow(slot.id, db);
             const sourceId = await createSlotRow({
               weekId, day, mealType, kind: 'recipe', recipeId, freeText: null,
@@ -1035,8 +1038,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 cookMinutes: defaultMinutes, servings, homeId: sourceHome,
               }, db);
               await setWeekDayMealSettings(weekId, leftoverDay,
-                replaceMealSetting(mealSettingsForDay(budget ?? { mode: 'cook', cookMinutes: defaultMinutes }),
-                  { mealType, mode: 'leftovers', cookMinutes: 0, enabled: true }), db);
+                replaceMealSetting(planningMealSettings(leftoverDay, budget, settings),
+                  { mealType, mode: 'leftovers', cookMinutes: 0, effort: null, enabled: true }), db);
             }
           });
         });
@@ -1252,6 +1255,7 @@ export function useAppData(): AppData {
 }
 
 interface AgentContextInput {
+  settings: Settings;
   weekStartDate: string;
   budgets: readonly WeekDayBudget[];
   recipeTags: readonly RecipeTag[];
@@ -1301,13 +1305,14 @@ function buildAgentContext(input: AgentContextInput): PlanEditContext {
     homes: input.homes.map((home) => ({ id: home.id, name: home.name })),
     days: WEEK_DAYS.map((day) => {
       const budget = input.budgets.find((entry) => entry.day === day);
-      const fallback = { mode: 'cook' as const, cookMinutes: input.preferences.maxMinutesWeeknight };
+      const fallback = { mode: 'cook' as const, cookMinutes: input.preferences.maxMinutesWeeknight,
+        effort: day === 'sat' || day === 'sun' ? input.settings.defaultWeekendEffort : input.settings.defaultWeeknightEffort };
       return {
         day, mode: budget?.mode ?? fallback.mode,
         cookMinutes: budget?.cookMinutes ?? fallback.cookMinutes,
         servings: budget?.servings ?? input.preferences.defaultServings,
         homeName: homeById.get(budget?.homeId ?? defaultHomeId)?.name ?? null,
-        meals: mealSettingsForDay(budget ?? fallback),
+        meals: planningMealSettings(day, budget, input.settings),
       };
     }),
     slots: input.slots.map((slot) => ({
@@ -1329,6 +1334,7 @@ function buildAgentContext(input: AgentContextInput): PlanEditContext {
         id: recipe.id,
         name: recipe.name,
         minutes: recipe.prepMinutes + recipe.cookMinutes,
+        effort: recipe.effort,
         category: recipe.category,
         tags: input.recipeTags.filter((tag) => tag.recipeId === recipe.id).map((tag) => tag.tag),
         isWish: recipe.isWish,
@@ -1394,6 +1400,7 @@ async function createAgentRecipe(
       servings: recipe.servings,
       prepMinutes: recipe.prepMinutes,
       cookMinutes: recipe.cookMinutes,
+      effort: recipe.effort,
       notes: null,
     },
     db
@@ -1519,8 +1526,9 @@ async function applyPlanActions(
       }
       const kind = recipeId !== null ? 'recipe' : 'free_text';
       const budget = (await getWeekDayBudgets(weekId, db)).find((row) => row.day === action.day);
-      const meal = mealSettingsForDay(budget ?? { mode: 'cook', cookMinutes: 45 })
+      const meal = planningMealSettings(action.day, budget, options.settings)
         .find((entry) => entry.mealType === action.mealType);
+      if (!meal?.enabled) continue;
       if (recipeId !== null) {
         const recipe = (await getAllRecipes(db)).find((entry) => entry.id === recipeId);
         const tags = (await getAllRecipeTags(db)).filter((tag) => tag.recipeId === recipeId).map((tag) => tag.tag);
@@ -1576,15 +1584,17 @@ async function applyPlanActions(
     }
     if (action.type === 'set_meal') {
       const current = (await getWeekDayBudgets(weekId, db)).find((row) => row.day === action.day);
-      const settings = mealSettingsForDay(current ?? { mode: 'cook', cookMinutes: 45 });
+      const settings = planningMealSettings(action.day, current, options.settings);
       const previous = settings.find((entry) => entry.mealType === action.mealType);
       await upsertWeekDayBudget({
         weekId, day: action.day, mode: current?.mode ?? 'cook', cookMinutes: current?.cookMinutes ?? 45,
         servings: current?.servings ?? options.preferences.defaultServings, homeId: current?.homeId,
       }, db);
-      await setWeekDayMealSettings(weekId, action.day, replaceMealSetting(settings, {
-        mealType: action.mealType, mode: action.mode, cookMinutes: action.cookMinutes ?? previous?.cookMinutes ?? 45, enabled: action.enabled,
-      }), db);
+      const nextMeal: MealSetting = {
+        mealType: action.mealType, mode: action.mode, cookMinutes: action.cookMinutes ?? previous?.cookMinutes ?? 45,
+        effort: action.effort ?? previous?.effort ?? null, enabled: action.enabled,
+      };
+      await setWeekDayMealSettings(weekId, action.day, replaceMealSetting(settings, nextMeal), db);
       const existingSlots = (await getSlotsByWeek(weekId, db))
         .filter((slot) => slot.day === action.day && slot.mealType === action.mealType && !slot.pinned && slot.cookedAt === null);
       const currentRecipes = await getAllRecipes(db);
@@ -1592,9 +1602,7 @@ async function applyPlanActions(
       for (const slot of existingSlots) {
         const recipe = currentRecipes.find((entry) => entry.id === slot.recipeId);
         const tags = currentTags.filter((tag) => tag.recipeId === slot.recipeId).map((tag) => tag.tag);
-        if (!action.enabled || (recipe && !allowsRecipeForMeal({ ...recipe, tags }, {
-          mealType: action.mealType, mode: action.mode, cookMinutes: action.cookMinutes ?? 45, enabled: action.enabled,
-        }))) await deleteSlotRow(slot.id, db);
+        if (!action.enabled || (recipe && !allowsRecipeForMeal({ ...recipe, tags }, nextMeal))) await deleteSlotRow(slot.id, db);
       }
       changedDays.add(action.day);
       continue;
@@ -1615,10 +1623,11 @@ async function applyPlanActions(
         },
         db
       );
-      if (action.mode !== null || action.cookMinutes !== null) {
+      if (action.mode !== null || action.cookMinutes !== null || action.effort !== null) {
         await setWeekDayMealSettings(weekId, action.day,
-          mealSettingsForDay(current ?? { mode: 'cook', cookMinutes: 45 }).map((meal) => ({
+          planningMealSettings(action.day, current, options.settings).map((meal) => ({
             ...meal, mode: action.mode ?? meal.mode, cookMinutes: action.cookMinutes ?? meal.cookMinutes,
+            effort: action.effort ?? meal.effort,
           })), db);
       }
       changedDays.add(action.day);
@@ -1657,7 +1666,7 @@ async function applyPlanActions(
         const budget = (await getWeekDayBudgets(weekId, db)).find(
           (row) => row.day === action.scheduleDay
         );
-        const meal = mealSettingsForDay(budget ?? { mode: 'cook', cookMinutes: 45 })
+        const meal = planningMealSettings(action.scheduleDay, budget, options.settings)
           .find((entry) => entry.mealType === action.mealType);
         if (!meal || !allowsRecipeForMeal(action.recipe, meal)) continue;
         const servings = budget?.servings ?? options.preferences.defaultServings;
@@ -1796,12 +1805,15 @@ async function replanDays(
       const homeId = budget?.homeId ?? null;
       const fallbackMinutes = day === 'sat' || day === 'sun'
         ? options.settings.defaultWeekendMinutes : options.settings.defaultWeeknightMinutes;
+      const effort = day === 'sat' || day === 'sun'
+        ? options.settings.defaultWeekendEffort : options.settings.defaultWeeknightEffort;
       return {
         day, mode: budget?.mode ?? 'cook',
         cookMinutes: budget?.cookMinutes ?? fallbackMinutes,
+        effort,
         servings: budget?.servings ?? options.preferences.defaultServings,
         homeId,
-        mealSettings: mealSettingsForDay(budget ?? { mode: 'cook', cookMinutes: fallbackMinutes }),
+        mealSettings: planningMealSettings(day, budget, options.settings),
         expiringIngredientIds: expiringIngredientIds(pantry.filter((item) => homeId === null || item.homeId === homeId), today),
       };
     }),

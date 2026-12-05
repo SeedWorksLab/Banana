@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { Button, Text } from './rounded-paper';
 
 interface EmptyStateProps {
   icon?: React.ReactNode;

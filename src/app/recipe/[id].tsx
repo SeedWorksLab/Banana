@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, Chip, Divider, IconButton, Text } from 'react-native-paper';
+import { Button, Card, Chip, Divider, IconButton, Text } from '../../components/rounded-paper';
 
 import { ScreenFade } from '../../components/screen-fade';
 import { KeyboardAwareScrollView } from '../../components/keyboard-aware-scroll-view';
@@ -74,6 +74,7 @@ export default function RecipeDetailScreen() {
       servings: recipe.servings,
       prepMinutes: recipe.prepMinutes,
       cookMinutes: recipe.cookMinutes,
+      effort: recipe.effort,
       notes: recipe.notes,
     });
   }
@@ -108,9 +109,10 @@ export default function RecipeDetailScreen() {
           {recipeMealTypes({ ...recipe, tags }).map((type) => <Chip key={type} compact>{MEAL_TYPE_LABELS[type]}</Chip>)}
           {isEatingOut({ tags }) ? <Chip compact icon="storefront-outline">Eating out</Chip> : null}
           <Chip compact>{recipe.servings} servings</Chip>
+          <Chip compact>{recipe.effort ?? 'medium'} effort</Chip>
           {recipe.isWish ? (
             <Chip compact icon="star-outline">
-              Wish
+              Unplanned
             </Chip>
           ) : null}
           {requiredIngredientIds.length > 0 ? (
@@ -183,12 +185,12 @@ export default function RecipeDetailScreen() {
               void addWishRecipeIngredients(recipe.id, defaultHome.id).then((count) => {
                 setToast(
                   count === 0
-                    ? 'You already have everything for this wish'
+                    ? 'You already have everything for this unplanned meal'
                     : `${count} missing ingredient${count === 1 ? '' : 's'} added to shopping`
                 );
               })
             }
-            accessibilityLabel="Add missing wish ingredients to the shopping list"
+            accessibilityLabel="Add missing unplanned meal ingredients to the shopping list"
           >
             Add missing ingredients to shopping
           </Button>

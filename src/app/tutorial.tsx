@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Appbar, Button, Icon, Text } from 'react-native-paper';
+import { Appbar, Button, Icon, Text } from '../components/rounded-paper';
 
 import { tutorialPages } from '../config/tutorial';
 import { FadeIn } from '../components/fade-in';

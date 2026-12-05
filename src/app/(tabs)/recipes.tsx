@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, Chip, FAB, Searchbar, Text } from 'react-native-paper';
+import { Button, Card, Chip, FAB, Searchbar, Text } from '../../components/rounded-paper';
 import { ScrollableTextInput } from '../../components/scrollable-text-input';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
@@ -200,7 +200,7 @@ export default function RecipesScreen() {
                     ) : null}
                     {recipes.find((candidate) => candidate.id === recipe.id)?.isWish ? (
                       <Chip compact icon="star-outline">
-                        Wish
+                        Unplanned
                       </Chip>
                     ) : null}
                   </View>

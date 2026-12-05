@@ -318,4 +318,12 @@ UPDATE settings SET value = '0' WHERE key = 'dinner_only';
         WHERE batch_source_uuid = NEW.uuid AND cooked_at IS NULL;
       END;`,
   },
+  {
+    id: 15,
+    description: 'Explicit recipe cooking effort, independent of elapsed cooking time',
+    sql: '',
+    apply: async (db) => {
+      await ensureColumn(db, 'recipes', 'effort', "TEXT CHECK (effort IS NULL OR effort IN ('low', 'medium', 'high'))");
+    },
+  },
 ];

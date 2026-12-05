@@ -9,11 +9,14 @@ export const MAIN_MEAL_TYPES: readonly MealType[] = ['breakfast', 'lunch', 'dinn
 export const MEAL_MODES = ['cook', 'no_cook', 'leftovers', 'eating_out'] as const;
 export type MealMode = (typeof MEAL_MODES)[number];
 export const EATING_OUT_TAG = 'eating_out';
+export const COOK_EFFORTS = ['low', 'medium', 'high'] as const;
+export type CookEffort = (typeof COOK_EFFORTS)[number];
 
 export interface MealSetting {
   mealType: MealType;
   mode: MealMode;
   cookMinutes: number;
+  effort: CookEffort | null;
   enabled: boolean;
 }
 
@@ -155,6 +158,12 @@ export interface Settings {
   defaultServings: number;
   defaultWeeknightMinutes: number;
   defaultWeekendMinutes: number;
+  defaultWeeknightEffort: CookEffort;
+  defaultWeekendEffort: CookEffort;
+  planBreakfast: boolean;
+  planLunch: boolean;
+  planDinner: boolean;
+  planSnack: boolean;
   dinnerOnly: boolean;
   planStartDay: WeekDay;
   shoppingReminderHour: number;
@@ -248,6 +257,7 @@ export interface Recipe {
   servings: number;
   prepMinutes: number;
   cookMinutes: number;
+  effort: CookEffort | null;
   notes: string | null;
   active: boolean;
   sortOrder: number;

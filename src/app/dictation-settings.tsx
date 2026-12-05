@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, ProgressBar, Text } from 'react-native-paper';
+import { Button, Card, ProgressBar, Text } from '../components/rounded-paper';
 import { ScreenFade } from '../components/screen-fade';
 import { KeyboardAwareScrollView } from '../components/keyboard-aware-scroll-view';
 import { OptionField } from '../components/option-field';

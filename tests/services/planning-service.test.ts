@@ -1,4 +1,5 @@
 import type { WeekDay } from '../../src/models';
+import { defaultPlannedMeals, mealSettingsForDay } from '../../src/services/meal-settings-service';
 import {
   planGap,
   planWeek as planAllMeals,
@@ -15,6 +16,7 @@ function recipe(partial: Partial<PlannerRecipe>): PlannerRecipe {
     category: partial.category ?? 'dinner',
     prepMinutes: partial.prepMinutes ?? 5,
     cookMinutes: partial.cookMinutes ?? 20,
+    effort: partial.effort ?? 'medium',
     ingredientNames: partial.ingredientNames ?? [],
     tags: partial.tags ?? [],
     servings: partial.servings ?? 2,
@@ -45,9 +47,9 @@ describe('scoreRecipe', () => {
     defaultServings: 2,
   };
 
-  it('prefers a recipe that fits the budget', () => {
-    const fits = scoreRecipe(recipe({ prepMinutes: 5, cookMinutes: 10 }), day('mon', 'cook', 30), context);
-    const overruns = scoreRecipe(recipe({ prepMinutes: 20, cookMinutes: 40 }), day('mon', 'cook', 30), context);
+  it('prefers a recipe that fits the effort, regardless of elapsed cooking time', () => {
+    const fits = scoreRecipe(recipe({ effort: 'low', prepMinutes: 0, cookMinutes: 60 }), { ...day('mon'), effort: 'low' }, context);
+    const overruns = scoreRecipe(recipe({ effort: 'high', prepMinutes: 5, cookMinutes: 10 }), { ...day('mon'), effort: 'low' }, context);
     expect(fits).toBeGreaterThan(overruns);
   });
 
@@ -135,10 +137,10 @@ describe('explicit dinner-only planning', () => {
     expect(proposal.slots[0].servings).toBe(4);
   });
 
-  it('chooses the recipe that fits the day budget', () => {
+  it('chooses the recipe that fits the day effort', () => {
     const proposal = planWeek({
-      days: [day('mon', 'cook', 30)],
-      recipes: [recipe({ id: 1, prepMinutes: 5, cookMinutes: 10 }), recipe({ id: 2, prepMinutes: 20, cookMinutes: 40 })],
+      days: [{ ...day('mon', 'cook', 30), effort: 'low' }],
+      recipes: [recipe({ id: 1, effort: 'low', prepMinutes: 0, cookMinutes: 90 }), recipe({ id: 2, effort: 'high', prepMinutes: 2, cookMinutes: 5 })],
       defaultServings: 2,
     });
     expect(proposal.slots[0].recipeId).toBe(1);
@@ -189,10 +191,10 @@ describe('explicit dinner-only planning', () => {
     expect(proposal.slots[0]).toMatchObject({ kind: 'free_text', freeText: 'Takeaway' });
   });
 
-  it('warns when nothing fits the budget', () => {
+  it('warns when nothing fits the available effort', () => {
     const proposal = planWeek({
-      days: [day('mon', 'cook', 10)],
-      recipes: [recipe({ id: 1, prepMinutes: 20, cookMinutes: 40 })],
+      days: [{ ...day('mon'), effort: 'low' }],
+      recipes: [recipe({ id: 1, effort: 'high', prepMinutes: 20, cookMinutes: 40 })],
       defaultServings: 2,
     });
     expect(proposal.warnings).toHaveLength(1);
@@ -231,14 +233,14 @@ describe('three-meal planning', () => {
     expect(planAllMeals(input)).toEqual(proposal);
   });
 
-  it('uses independent meal times, and restaurants only at the requested meal', () => {
+  it('uses independent meal effort, and restaurants only at the requested meal', () => {
     const proposal = planAllMeals({
       days: [{
         ...day('mon'), mealSettings: [
-          { mealType: 'breakfast', mode: 'cook', cookMinutes: 10, enabled: true },
-          { mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, enabled: true },
-          { mealType: 'dinner', mode: 'cook', cookMinutes: 30, enabled: true },
-          { mealType: 'snack', mode: 'cook', cookMinutes: 5, enabled: true },
+          { mealType: 'breakfast', mode: 'cook', cookMinutes: 10, effort: 'medium', enabled: true },
+          { mealType: 'lunch', mode: 'eating_out', cookMinutes: 0, effort: null, enabled: true },
+          { mealType: 'dinner', mode: 'cook', cookMinutes: 30, effort: 'high', enabled: true },
+          { mealType: 'snack', mode: 'cook', cookMinutes: 5, effort: 'medium', enabled: true },
         ],
       }],
       recipes: cookbook, defaultServings: 2,
@@ -248,9 +250,9 @@ describe('three-meal planning', () => {
     ]);
   });
 
-  it('keeps a gap rather than using dinner for breakfast or overrunning a meal time limit', () => {
+  it('keeps a gap rather than using dinner for breakfast or exceeding the effort limit', () => {
     const proposal = planAllMeals({
-      days: [{ ...day('mon'), mealSettings: [{ mealType: 'breakfast', mode: 'cook', cookMinutes: 2, enabled: true }] }],
+      days: [{ ...day('mon'), mealSettings: [{ mealType: 'breakfast', mode: 'cook', cookMinutes: 2, effort: 'low', enabled: true }] }],
       recipes: cookbook, defaultServings: 2,
     });
     expect(proposal.slots[0]).toMatchObject({ mealType: 'breakfast', kind: 'empty', recipeId: null });
@@ -275,7 +277,40 @@ describe('three-meal planning', () => {
   });
 });
 
+describe('planning engine meal defaults', () => {
+  it('omits breakfast and plans a snack every day, with independent day overrides', () => {
+    const defaults = defaultPlannedMeals({ planBreakfast: false, planLunch: true, planDinner: true, planSnack: true });
+    const days = WEEK.map((value) => ({
+      ...day(value),
+      mealSettings: mealSettingsForDay({ mode: 'cook', cookMinutes: 45, effort: 'medium' }, defaults),
+    }));
+    const recipes = [
+      recipe({ id: 1, category: 'breakfast' }), recipe({ id: 2, category: 'lunch' }),
+      recipe({ id: 3, category: 'dinner' }), recipe({ id: 4, category: 'snack' }),
+    ];
+    const proposal = planAllMeals({ days, recipes, defaultServings: 2 });
+    expect(proposal.slots).toHaveLength(21);
+    for (const value of WEEK) {
+      expect(proposal.slots.filter((slot) => slot.day === value).map((slot) => [slot.mealType, slot.recipeId]))
+        .toEqual([['lunch', 2], ['dinner', 3], ['snack', 4]]);
+    }
+    const monday = days[0];
+    monday.mealSettings = monday.mealSettings.map((meal) => meal.mealType === 'breakfast'
+      ? { ...meal, enabled: true } : meal);
+    expect(planAllMeals({ days, recipes, defaultServings: 2 }).slots
+      .filter((slot) => slot.mealType === 'breakfast').map((slot) => slot.day)).toEqual(['mon']);
+    const disabled = mealSettingsForDay({ mode: 'cook', cookMinutes: 45 }, []);
+    expect(planAllMeals({ days: [{ ...day('mon'), mealSettings: disabled }], recipes, defaultServings: 2 }).slots).toEqual([]);
+  });
+});
+
 describe('planGap', () => {
+  it('uses effort rather than duration for gap filling', () => {
+    const recipes = [recipe({ id: 1, effort: 'low', cookMinutes: 90 }),
+      recipe({ id: 2, effort: 'high', cookMinutes: 1 })];
+    expect(planGap({ ...day('mon', 'cook', 5), effort: 'low' }, recipes, { defaultServings: 2 }).recipeId).toBe(1);
+    expect(planGap({ ...day('mon'), effort: 'low' }, [recipes[1]], { defaultServings: 2 }).kind).toBe('empty');
+  });
   it('honours one meal’s no-cook, leftovers and eating-out modes', () => {
     const recipes = [recipe({ id: 1 }), recipe({ id: 2, tags: ['dinner', 'eating_out'], prepMinutes: 0, cookMinutes: 0 })];
     expect(planGap(day('mon', 'no_cook'), recipes, { defaultServings: 2 }).kind).toBe('empty');
@@ -338,10 +373,10 @@ describe('recipe variety and rotation', () => {
     expect(result.slots[1].reason).toBe('Pinned by you');
   });
 
-  it('allocates the only quick recipe to the tight day before choosing for a flexible day', () => {
+  it('allocates the only low-effort recipe to the low-effort day before choosing for a flexible day', () => {
     const result = planWeek({
-      days: [day('mon', 'cook', 60), day('tue', 'cook', 10)],
-      recipes: [{ ...boosted, prepMinutes: 0, cookMinutes: 5 }, recipe({ id: 2, prepMinutes: 5, cookMinutes: 35 })],
+      days: [{ ...day('mon'), effort: 'high' }, { ...day('tue'), effort: 'low' }],
+      recipes: [{ ...boosted, effort: 'low', prepMinutes: 0, cookMinutes: 90 }, recipe({ id: 2, effort: 'high', prepMinutes: 5, cookMinutes: 5 })],
       defaultServings: 2,
     });
     expect(result.slots.map((slot) => slot.recipeId)).toEqual([2, 1]);
